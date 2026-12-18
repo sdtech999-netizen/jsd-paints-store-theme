@@ -1,0 +1,344 @@
+<?php
+defined( 'ABSPATH' ) || exit;
+
+function jsd_get_option( $key, $default = '' ) {
+    $settings = get_option( 'jsd_store_settings', array() );
+    if ( is_array( $settings ) && isset( $settings[ $key ] ) && '' !== $settings[ $key ] ) {
+        return $settings[ $key ];
+    }
+    return $default;
+}
+
+function jsd_media_ids() {
+    $ids = get_option( 'jsd_media_ids', array() );
+    return is_array( $ids ) ? $ids : array();
+}
+
+function jsd_media_id( $key ) {
+    $ids = jsd_media_ids();
+    return isset( $ids[ $key ] ) ? absint( $ids[ $key ] ) : 0;
+}
+
+function jsd_media_url( $key, $size = 'full' ) {
+    $id = jsd_media_id( $key );
+    if ( $id ) {
+        $url = wp_get_attachment_image_url( $id, $size );
+        if ( $url ) {
+            return $url;
+        }
+    }
+    return '';
+}
+
+function jsd_media_image( $key, $alt = '', $class = '', $size = 'full', $attrs = array() ) {
+    $id = jsd_media_id( $key );
+    if ( ! $id ) {
+        return '';
+    }
+    $defaults = array(
+        'alt'      => $alt,
+        'class'    => $class,
+        'loading'  => 'lazy',
+        'decoding' => 'async',
+    );
+    $attrs = array_merge( $defaults, $attrs );
+    return wp_get_attachment_image( $id, $size, false, $attrs );
+}
+
+function jsd_page_url( $slug, $fallback = '' ) {
+    $page = get_page_by_path( $slug );
+    if ( $page ) {
+        return get_permalink( $page );
+    }
+    return $fallback ? $fallback : home_url( '/' . trim( $slug, '/' ) . '/' );
+}
+
+function jsd_get_product_by_slug( $slug ) {
+    if ( ! function_exists( 'wc_get_product' ) ) {
+        return null;
+    }
+    $post = get_page_by_path( $slug, OBJECT, 'product' );
+    if ( ! $post ) {
+        return null;
+    }
+    return wc_get_product( $post->ID );
+}
+
+function jsd_product_meta( $product, $key, $default = '' ) {
+    if ( ! $product ) {
+        return $default;
+    }
+    $value = $product->get_meta( $key, true );
+    if ( '' === $value || null === $value || array() === $value ) {
+        return $default;
+    }
+    return $value;
+}
+
+function jsd_is_price_on_request( $product ) {
+    if ( ! $product ) {
+        return false;
+    }
+    if ( 'yes' === $product->get_meta( '_jsd_price_on_request', true ) ) {
+        return true;
+    }
+    return '' === $product->get_price() && 'variable' !== $product->get_type();
+}
+
+function jsd_pack_sizes( $product ) {
+    if ( ! $product ) {
+        return array();
+    }
+    $sizes = $product->get_meta( '_jsd_pack_sizes', true );
+    if ( is_array( $sizes ) ) {
+        return array_values( array_filter( array_map( 'sanitize_text_field', $sizes ) ) );
+    }
+    if ( is_string( $sizes ) && '' !== $sizes ) {
+        return array_values( array_filter( array_map( 'trim', explode( ',', $sizes ) ) ) );
+    }
+    if ( $product->is_type( 'variable' ) ) {
+        $options = $product->get_variation_attributes();
+        foreach ( $options as $values ) {
+            if ( is_array( $values ) && $values ) {
+                return array_values( $values );
+            }
+        }
+    }
+    return array();
+}
+
+function jsd_pack_sort_key( $pack ) {
+    $pack = trim( (string) $pack );
+    if ( preg_match( '/^\s*([0-9.]+)\s*(ml|l)/i', $pack, $match ) ) {
+        $number = (float) $match[1];
+        return 'ml' === strtolower( $match[2] ) ? $number / 1000 : $number;
+    }
+    return 9999;
+}
+
+function jsd_whatsapp_number() {
+    $number = preg_replace( '/[^0-9]/', '', (string) jsd_get_option( 'whatsapp_number', '917305090651' ) );
+    return $number ? $number : '917305090651';
+}
+
+function jsd_whatsapp_link( $message = '' ) {
+    $url = 'https://wa.me/' . jsd_whatsapp_number();
+    if ( $message ) {
+        $url .= '?text=' . rawurlencode( $message );
+    }
+    return $url;
+}
+
+function jsd_get_product_card( $product ) {
+    if ( ! $product ) {
+        return '';
+    }
+    ob_start();
+    get_template_part( 'template-parts/product-card', null, array( 'product' => $product ) );
+    return ob_get_clean();
+}
+
+function jsd_product_price_label( $product ) {
+    if ( ! $product ) {
+        return '';
+    }
+    if ( jsd_is_price_on_request( $product ) ) {
+        return 'Price on request';
+    }
+    $html = $product->get_price_html();
+    return $html ? $html : 'Price on request';
+}
+
+function jsd_price_from_text( $product ) {
+    if ( ! $product ) {
+        return '';
+    }
+    if ( jsd_is_price_on_request( $product ) ) {
+        return 'Price on request';
+    }
+    if ( $product->is_type( 'variable' ) ) {
+        $min = $product->get_variation_price( 'min', true );
+        if ( '' !== $min && null !== $min ) {
+            return 'from ' . html_entity_decode( wp_strip_all_tags( wc_price( $min ) ), ENT_QUOTES, 'UTF-8' );
+        }
+    }
+    $price = $product->get_price();
+    return '' !== $price ? html_entity_decode( wp_strip_all_tags( wc_price( $price ) ), ENT_QUOTES, 'UTF-8' ) : 'Price on request';
+}
+
+function jsd_category_order() {
+    return array(
+        'interior-paints',
+        'exterior-paints',
+        'primers',
+        'damp-proof-waterproofing',
+        'ceiling-paints',
+        'glossy-matte-finishes',
+        'speciality-coatings',
+        'base-paints',
+    );
+}
+
+function jsd_shop_categories() {
+    if ( ! taxonomy_exists( 'product_cat' ) ) {
+        return array();
+    }
+    $terms = get_terms( array(
+        'taxonomy'   => 'product_cat',
+        'hide_empty' => true,
+        'exclude'    => array( (int) get_option( 'default_product_cat', 0 ) ),
+    ) );
+    if ( is_wp_error( $terms ) || ! $terms ) {
+        return array();
+    }
+    $order = jsd_category_order();
+    usort( $terms, function ( $a, $b ) use ( $order ) {
+        $ai = array_search( $a->slug, $order, true );
+        $bi = array_search( $b->slug, $order, true );
+        $ai = false === $ai ? 999 : (int) $ai;
+        $bi = false === $bi ? 999 : (int) $bi;
+        if ( $ai === $bi ) {
+            return $a->term_id <=> $b->term_id;
+        }
+        return $ai <=> $bi;
+    } );
+    return $terms;
+}
+
+function jsd_product_pack_options( $product ) {
+    $options = array();
+    if ( ! $product ) {
+        return $options;
+    }
+
+    if ( $product->is_type( 'variable' ) ) {
+        foreach ( $product->get_children() as $child_id ) {
+            $variation = wc_get_product( $child_id );
+            if ( ! $variation ) {
+                continue;
+            }
+            $attrs    = $variation->get_attributes();
+            $pack     = '';
+            $attr_key = 'pack-size';
+            foreach ( $attrs as $key => $value ) {
+                if ( '' !== $value && null !== $value ) {
+                    $pack     = (string) $value;
+                    $attr_key = (string) $key;
+                    break;
+                }
+            }
+            if ( '' === $pack ) {
+                $packs = jsd_pack_sizes( $product );
+                $pack  = $packs ? $packs[0] : '';
+            }
+            $price = $variation->get_price();
+            $options[] = array(
+                'id'           => $variation->get_id(),
+                'pack'         => $pack,
+                'attr_key'     => $attr_key,
+                'price'        => '' === $price ? 0.0 : (float) $price,
+                'price_text'   => '' === $price ? '' : html_entity_decode( wp_strip_all_tags( wc_price( (float) $price ) ), ENT_QUOTES, 'UTF-8' ),
+                'price_html'   => '' === $price ? '' : wc_price( (float) $price ),
+                'in_stock'     => $variation->is_in_stock(),
+                'purchasable'  => $variation->is_purchasable(),
+                'attrs'        => $attrs,
+            );
+        }
+        usort( $options, function ( $a, $b ) {
+            $sort = jsd_pack_sort_key( $a['pack'] ) <=> jsd_pack_sort_key( $b['pack'] );
+            return 0 !== $sort ? $sort : ( $a['price'] <=> $b['price'] );
+        } );
+    } elseif ( $product->is_type( 'simple' ) ) {
+        $packs = jsd_pack_sizes( $product );
+        $pack  = $packs ? $packs[0] : '';
+        $price = $product->get_price();
+        $options[] = array(
+            'id'          => $product->get_id(),
+            'pack'        => $pack,
+            'attr_key'    => 'pack-size',
+            'price'       => '' === $price ? 0.0 : (float) $price,
+            'price_text'  => '' === $price ? '' : html_entity_decode( wp_strip_all_tags( wc_price( (float) $price ) ), ENT_QUOTES, 'UTF-8' ),
+            'price_html'  => '' === $price ? '' : wc_price( (float) $price ),
+            'in_stock'    => $product->is_in_stock(),
+            'purchasable' => $product->is_purchasable(),
+            'attrs'       => array(),
+        );
+    }
+
+    return $options;
+}
+
+function jsd_product_image_data( $product, $size = 'medium_large' ) {
+    if ( ! $product ) {
+        return array( 'html' => '', 'is_pack' => false );
+    }
+    $pack_id  = absint( $product->get_meta( '_jsd_pack_image_id', true ) );
+    $image_id = $pack_id ? $pack_id : $product->get_image_id();
+    if ( ! $image_id ) {
+        return array( 'html' => '<span class="noimg">JSD Paints</span>', 'is_pack' => false );
+    }
+    $html = wp_get_attachment_image( $image_id, $size, false, array(
+        'alt'      => $product->get_name(),
+        'loading'  => 'lazy',
+        'decoding' => 'async',
+    ) );
+    return array( 'html' => $html, 'is_pack' => (bool) $pack_id );
+}
+
+function jsd_product_short_benefit( $product, $words = 13 ) {
+    if ( ! $product ) {
+        return '';
+    }
+    $text = $product->get_short_description();
+    if ( ! $text ) {
+        $text = $product->get_description();
+    }
+    return wp_trim_words( wp_strip_all_tags( $text ), $words, 'â€¦' );
+}
+
+function jsd_product_rating_html( $product ) {
+    if ( ! $product ) {
+        return '';
+    }
+    $count = (int) $product->get_rating_count();
+    if ( $count < 1 ) {
+        return '';
+    }
+    $avg  = (float) $product->get_average_rating();
+    $full = (int) round( $avg );
+    $full = max( 0, min( 5, $full ) );
+    return '<span class="rating" aria-label="' . esc_attr( sprintf( '%.1f out of 5 based on %d reviews', $avg, $count ) ) . '">'
+        . '<span class="rating__stars" aria-hidden="true">' . str_repeat( 'â˜…', $full ) . str_repeat( 'â˜†', 5 - $full ) . '</span>'
+        . '<span class="rating__count">' . esc_html( $count ) . ' review' . ( 1 === $count ? '' : 's' ) . '</span>'
+        . '</span>';
+}
+
+function jsd_category_image_html( $term, $size = 'medium_large' ) {
+    if ( ! $term || is_wp_error( $term ) ) {
+        return '';
+    }
+    $thumb_id = get_term_meta( $term->term_id, 'thumbnail_id', true );
+    if ( $thumb_id ) {
+        return wp_get_attachment_image( absint( $thumb_id ), $size, false, array(
+            'alt'      => $term->name,
+            'loading'  => 'lazy',
+            'decoding' => 'async',
+        ) );
+    }
+    return '';
+}
+
+function jsd_category_icon( $slug ) {
+    $icons = array(
+        'interior-paints'          => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9l8-5 8 5v11"/><path d="M9 20v-6h6v6"/></svg>',
+        'exterior-paints'          => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M9 13h6M9 17h6"/></svg>',
+        'primers'                  => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l1 5H6l1-5ZM6 8v13h12V8M9 12h6"/></svg>',
+        'damp-proof-waterproofing' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3.5 4.6 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 2.5-6.4 6-11Z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/></svg>',
+        'ceiling-paints'           => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M6 9h12M9 13h6"/><path d="M12 17v4"/></svg>',
+        'glossy-matte-finishes'    => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4L12 3Z"/></svg>',
+        'speciality-coatings'      => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4v6c0 4.5-3.4 7.4-8 8-4.6-.6-8-3.5-8-8V7l8-4Z"/><path d="m9 12 2 2 4-4"/></svg>',
+        'base-paints'              => '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16V4Z"/></svg>',
+    );
+    return isset( $icons[ $slug ] ) ? $icons[ $slug ] : '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>';
+}
+

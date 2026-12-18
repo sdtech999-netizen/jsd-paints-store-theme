@@ -1,0 +1,316 @@
+<?php
+defined( 'ABSPATH' ) || exit;
+global $product;
+if ( ! is_object( $product ) || ! ( $product instanceof WC_Product ) ) {
+    $product = wc_get_product( get_the_ID() );
+}
+if ( ! $product ) {
+    return;
+}
+
+do_action( 'woocommerce_before_single_product' );
+
+if ( post_password_required() ) {
+    echo get_the_password_form();
+    return;
+}
+
+$product_id   = $product->get_id();
+$terms        = get_the_terms( $product_id, 'product_cat' );
+$term         = ( $terms && ! is_wp_error( $terms ) ) ? $terms[0] : null;
+$category_name = $term ? $term->name : '';
+$category_link = $term ? get_term_link( $term ) : '';
+$range        = $product->get_meta( '_jsd_range', true );
+$range_label  = 'premium' === $range ? 'Premium' : ( 'economy' === $range ? 'Economy' : 'Enquiry' );
+$on_request   = jsd_is_price_on_request( $product );
+$packs        = jsd_pack_sizes( $product );
+$options      = jsd_product_pack_options( $product );
+$default      = $options ? $options[0] : null;
+$pack_image_id = absint( $product->get_meta( '_jsd_pack_image_id', true ) );
+$application  = $product->get_meta( '_jsd_application', true );
+$benefits_raw = $product->get_meta( '_jsd_benefits', true );
+$benefits     = is_array( $benefits_raw ) ? $benefits_raw : array_filter( array_map( 'trim', explode( "\n", (string) $benefits_raw ) ) );
+$suitability  = $product->get_meta( '_jsd_suitability', true );
+$finish       = $product->get_meta( '_jsd_finish', true );
+$product_type = $product->get_meta( '_jsd_type', true );
+$stock_note   = $product->get_meta( '_jsd_stock_note', true );
+$warranty     = $product->get_meta( '_jsd_warranty', true );
+$price_note   = $product->get_meta( '_jsd_price_note', true );
+$summary      = $product->get_short_description();
+if ( ! $summary ) {
+    $summary = wp_trim_words( wp_strip_all_tags( $product->get_description() ), 42, '…' );
+}
+$desc_raw = $product->get_description();
+$desc_clean = $desc_raw ? trim( preg_replace( '/\s*Application:.*$/s', '', $desc_raw ) ) : '';
+if ( ! $desc_clean ) {
+    $desc_clean = $summary;
+}
+$rating = jsd_product_rating_html( $product );
+$in_stock = $product->is_in_stock();
+if ( $default && empty( $default['in_stock'] ) ) {
+    $in_stock = false;
+}
+$price_text = $on_request ? 'Price on request' : ( $default && $default['price_text'] ? $default['price_text'] : '' );
+if ( ! $on_request && '' === $price_text && '' !== $product->get_price() ) {
+    $price_text = wp_strip_all_tags( wc_price( $product->get_price() ) );
+}
+$wa_message = 'Hello JSD Paints, I would like to enquire about ' . $product->get_name() . '.' . ( $packs ? ' Available packs: ' . implode( ', ', $packs ) . '.' : '' ) . ' Please share current pricing and availability.';
+
+$gallery_items = array();
+if ( $pack_image_id ) {
+    $gallery_items[] = array( 'id' => $pack_image_id, 'is_pack' => true, 'alt' => $product->get_name() . ' – authentic JSD pack' );
+}
+$main_image_id = $product->get_image_id();
+if ( $main_image_id && $main_image_id !== $pack_image_id ) {
+    $gallery_items[] = array( 'id' => $main_image_id, 'is_pack' => false, 'alt' => $product->get_name() );
+}
+foreach ( $product->get_gallery_image_ids() as $gid ) {
+    if ( ! $gid || $gid === $pack_image_id || $gid === $main_image_id ) {
+        continue;
+    }
+    $gallery_items[] = array( 'id' => $gid, 'is_pack' => false, 'alt' => $product->get_name() );
+}
+if ( ! $gallery_items && $main_image_id ) {
+    $gallery_items[] = array( 'id' => $main_image_id, 'is_pack' => false, 'alt' => $product->get_name() );
+}
+
+$related_ids = function_exists( 'wc_get_related_products' ) ? wc_get_related_products( $product_id, 4 ) : array();
+$related_products = array();
+foreach ( $related_ids as $rid ) {
+    $rp = wc_get_product( $rid );
+    if ( $rp ) {
+        $related_products[] = $rp;
+    }
+}
+?>
+<div id="product-<?php the_ID(); ?>" <?php wc_product_class( 'jsd-single-product', $product ); ?>>
+    <div class="container">
+        <nav class="breadcrumb pdp-breadcrumb" aria-label="Breadcrumb">
+            <a href="<?php echo esc_url( home_url( '/' ) ); ?>">Home</a><span aria-hidden="true">/</span>
+            <a href="<?php echo esc_url( wc_get_page_permalink( 'shop' ) ); ?>">Shop</a><span aria-hidden="true">/</span>
+            <?php if ( $category_name && $category_link && ! is_wp_error( $category_link ) ) : ?>
+                <a href="<?php echo esc_url( $category_link ); ?>"><?php echo esc_html( $category_name ); ?></a><span aria-hidden="true">/</span>
+            <?php endif; ?>
+            <span aria-current="page"><?php the_title(); ?></span>
+        </nav>
+
+        <div class="pdp-layout">
+            <div class="pdp-gallery" data-gallery>
+                <div class="pdp-gallery__main">
+                    <?php if ( $gallery_items ) : ?>
+                        <?php foreach ( $gallery_items as $index => $item ) : ?>
+                            <div class="pdp-gallery__slide<?php echo 0 === $index ? ' is-active' : ''; ?><?php echo $item['is_pack'] ? ' is-pack' : ''; ?>" data-gallery-slide="<?php echo esc_attr( $index ); ?>">
+                                <?php
+                                echo wp_get_attachment_image( $item['id'], 'large', false, array(
+                                    'alt'      => $item['alt'],
+                                    'class'    => $item['is_pack'] ? 'is-pack' : '',
+                                    'loading'  => 0 === $index ? 'eager' : 'lazy',
+                                    'decoding' => 'async',
+                                ) );
+                                ?>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php else : ?>
+                        <span class="noimg">JSD Paints</span>
+                    <?php endif; ?>
+                </div>
+                <?php if ( count( $gallery_items ) > 1 ) : ?>
+                    <div class="pdp-gallery__thumbs" role="group" aria-label="Product images">
+                        <?php foreach ( $gallery_items as $index => $item ) : ?>
+                            <button type="button" class="pdp-gallery__thumb<?php echo 0 === $index ? ' is-active' : ''; ?>" data-gallery-thumb="<?php echo esc_attr( $index ); ?>" aria-label="Show image <?php echo esc_attr( $index + 1 ); ?>">
+                                <?php echo wp_get_attachment_image( $item['id'], 'thumbnail', false, array( 'alt' => '' ) ); ?>
+                            </button>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+
+            <div class="pdp-summary">
+                <div class="pdp-summary__meta">
+                    <?php if ( $category_name && $category_link && ! is_wp_error( $category_link ) ) : ?>
+                        <a class="pdp-cat" href="<?php echo esc_url( $category_link ); ?>"><?php echo esc_html( $category_name ); ?></a>
+                    <?php endif; ?>
+                    <span class="badge badge--<?php echo esc_attr( $range ? $range : 'enquire' ); ?>"><?php echo esc_html( $range_label ); ?></span>
+                    <?php echo $rating; ?>
+                </div>
+
+                <h1 class="product_title entry-title pdp-title"><?php the_title(); ?></h1>
+                <?php if ( $summary ) : ?><p class="pdp-lead"><?php echo esc_html( $summary ); ?></p><?php endif; ?>
+
+                <div class="pdp-buybox">
+                    <div class="pdp-price-row">
+                        <span class="pdp-price" data-pdp-price><?php echo esc_html( $price_text ); ?></span>
+                        <span class="pdp-stock<?php echo $in_stock ? ' is-instock' : ' is-out'; ?>" data-pdp-stock><?php echo $in_stock ? 'In stock' : 'Out of stock'; ?></span>
+                    </div>
+
+                    <?php if ( $on_request ) : ?>
+                        <?php if ( $packs ) : ?>
+                            <div class="pdp-pack-block">
+                                <span class="pdp-label">Available pack sizes</span>
+                                <div class="pdp-packs">
+                                    <?php foreach ( $packs as $pack ) : ?><span class="pack-chip"><?php echo esc_html( $pack ); ?></span><?php endforeach; ?>
+                                </div>
+                            </div>
+                        <?php endif; ?>
+                        <p class="pdp-enquiry-note">Current pricing and availability are confirmed on enquiry. Pack options are shown above.</p>
+                        <div class="pdp-actions">
+                            <a class="btn btn--primary btn--lg" href="<?php echo esc_url( jsd_whatsapp_link( $wa_message ) ); ?>" target="_blank" rel="noopener">Enquire on WhatsApp</a>
+                            <a class="btn btn--ghost btn--lg" href="tel:+917305090651">Call JSD</a>
+                        </div>
+                    <?php else : ?>
+                        <?php if ( $options ) : ?>
+                            <div class="pdp-pack-block">
+                                <span class="pdp-label">Pack size</span>
+                                <div class="pdp-packs" role="group" aria-label="Choose pack size">
+                                    <?php foreach ( $options as $index => $option ) : ?>
+                                        <button type="button"
+                                            class="pack-option<?php echo 0 === $index ? ' is-active' : ''; ?><?php echo empty( $option['in_stock'] ) ? ' is-oos' : ''; ?>"
+                                            data-pdp-pack
+                                            data-variation="<?php echo esc_attr( $option['id'] ); ?>"
+                                            data-pack="<?php echo esc_attr( $option['pack'] ); ?>"
+                                            data-price="<?php echo esc_attr( $option['price_text'] ); ?>"
+                                            data-in-stock="<?php echo ! empty( $option['in_stock'] ) ? '1' : '0'; ?>"
+                                            data-attr-key="<?php echo esc_attr( $option['attr_key'] ); ?>"
+                                            data-attr-value="<?php echo esc_attr( $option['pack'] ); ?>"
+                                            aria-pressed="<?php echo 0 === $index ? 'true' : 'false'; ?>">
+                                            <strong><?php echo esc_html( $option['pack'] ); ?></strong>
+                                            <span><?php echo esc_html( $option['price_text'] ); ?></span>
+                                        </button>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+                        <?php endif; ?>
+
+                        <form class="cart pdp-cart-form" method="post" action="<?php echo esc_url( get_permalink( $product_id ) ); ?>" data-pdp-form data-product-id="<?php echo esc_attr( $product_id ); ?>">
+                            <input type="hidden" name="add-to-cart" value="<?php echo esc_attr( $product_id ); ?>">
+                            <input type="hidden" name="variation_id" value="<?php echo $product->is_type( 'variable' ) && $default ? esc_attr( $default['id'] ) : ''; ?>" data-variation-input>
+                            <?php if ( $default && ! empty( $default['attrs'] ) ) : ?>
+                                <?php foreach ( $default['attrs'] as $attr_key => $attr_val ) : ?>
+                                    <input type="hidden" name="attribute_<?php echo esc_attr( $attr_key ); ?>" value="<?php echo esc_attr( $attr_val ); ?>" data-attr-input>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+
+                            <div class="pdp-qty-row">
+                                <span class="pdp-label">Quantity</span>
+                                <div class="qty" data-qty>
+                                    <button type="button" data-qty-minus aria-label="Decrease quantity">&minus;</button>
+                                    <label class="sr-only" for="pdp-qty">Quantity</label>
+                                    <input id="pdp-qty" type="number" name="quantity" value="1" min="1" max="99" step="1" inputmode="numeric" data-qty-input>
+                                    <button type="button" data-qty-plus aria-label="Increase quantity">+</button>
+                                </div>
+                            </div>
+
+                            <div class="pdp-actions">
+                                <button type="submit" class="btn btn--primary btn--lg single_add_to_cart_button" data-pdp-add <?php disabled( ! $in_stock ); ?>>
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14l1.2 13H3.8L5 7Z"/><path d="M9 7V5.5a3 3 0 0 1 6 0V7"/></svg>
+                                    <span data-add-label>Add to Cart</span>
+                                </button>
+                                <button type="submit" class="btn btn--sun btn--lg jsd-buy-now" name="jsd_buy_now" value="1" data-pdp-buy <?php disabled( ! $in_stock ); ?>>Buy Now</button>
+                            </div>
+                            <p class="pdp-oos" data-pdp-oos hidden>This pack is currently out of stock. Choose another pack size.</p>
+                        </form>
+                    <?php endif; ?>
+                </div>
+
+                <div class="pdp-delivery">
+                    <div class="pdp-delivery__head">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-5.2 7-11a7 7 0 1 0-14 0c0 5.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                        <strong>Check delivery to your PIN code</strong>
+                    </div>
+                    <form class="pin-form pin-form--pdp" data-pin-form novalidate>
+                        <label class="sr-only" for="pdp-pin">PIN code</label>
+                        <input id="pdp-pin" type="text" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit PIN code" autocomplete="postal-code">
+                        <button class="btn btn--primary" type="submit">Check PIN</button>
+                    </form>
+                    <p class="pin-message" data-pin-message aria-live="polite"></p>
+                    <p class="pdp-delivery__note">Delivered across India. Courier serviceability and shipping charges are confirmed before dispatch.</p>
+                </div>
+
+                <ul class="pdp-trust">
+                    <li>Authentic JSD Paints product</li>
+                    <li>Availability confirmed before dispatch</li>
+                    <li>Secure UPI, card and net banking checkout</li>
+                    <li>GST and freight confirmed before dispatch</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="pdp-details">
+            <section class="pdp-detail-card">
+                <h2>Product description</h2>
+                <?php if ( $desc_clean ) : ?>
+                    <?php echo wp_kses_post( wpautop( $desc_clean ) ); ?>
+                <?php else : ?>
+                    <p>Product details are being updated. Contact the JSD team for more information.</p>
+                <?php endif; ?>
+                <?php if ( $benefits ) : ?>
+                    <h3>Key benefits</h3>
+                    <ul class="check-list">
+                        <?php foreach ( $benefits as $benefit ) : ?><li><?php echo esc_html( $benefit ); ?></li><?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+            </section>
+
+            <section class="pdp-detail-card">
+                <h2>Application details</h2>
+                <?php if ( $application ) : ?>
+                    <div class="detail-row"><span>Where it is used</span><p><?php echo esc_html( $application ); ?></p></div>
+                <?php endif; ?>
+                <?php if ( $suitability ) : ?>
+                    <div class="detail-row"><span>Suitable for</span><p><?php echo esc_html( $suitability ); ?></p></div>
+                <?php endif; ?>
+                <?php if ( $finish ) : ?>
+                    <div class="detail-row"><span>Finish</span><p><?php echo esc_html( $finish ); ?></p></div>
+                <?php endif; ?>
+                <?php if ( $packs ) : ?>
+                    <div class="detail-row"><span>Pack sizes</span><p><?php echo esc_html( implode( ', ', $packs ) ); ?></p></div>
+                <?php endif; ?>
+                <div class="detail-help">
+                    <p>Not sure which product or pack is right for your surface?</p>
+                    <a class="btn btn--ghost btn--sm" href="<?php echo esc_url( jsd_whatsapp_link( $wa_message ) ); ?>" target="_blank" rel="noopener">Ask on WhatsApp</a>
+                </div>
+            </section>
+
+            <section class="pdp-detail-card pdp-detail-card--wide">
+                <h2>Technical specifications</h2>
+                <table class="spec-table">
+                    <tbody>
+                        <tr><th>Category</th><td><?php echo esc_html( $category_name ? $category_name : 'JSD Paints' ); ?></td></tr>
+                        <tr><th>Range</th><td><?php echo esc_html( $range_label ); ?></td></tr>
+                        <?php if ( $product_type ) : ?><tr><th>Product type</th><td><?php echo esc_html( $product_type ); ?></td></tr><?php endif; ?>
+                        <?php if ( $suitability ) : ?><tr><th>Suitability</th><td><?php echo esc_html( $suitability ); ?></td></tr><?php endif; ?>
+                        <?php if ( $finish ) : ?><tr><th>Finish</th><td><?php echo esc_html( $finish ); ?></td></tr><?php endif; ?>
+                        <?php if ( $packs ) : ?><tr><th>Pack sizes</th><td><?php echo esc_html( implode( ', ', $packs ) ); ?></td></tr><?php endif; ?>
+                        <?php if ( $warranty ) : ?><tr><th>Warranty</th><td><?php echo esc_html( $warranty ); ?></td></tr><?php endif; ?>
+                        <tr><th>Coverage &amp; drying time</th><td>Refer to the pack label or request the current Technical Data Sheet (TDS) from JSD.</td></tr>
+                        <?php if ( $price_note ) : ?><tr><th>Price note</th><td><?php echo esc_html( $price_note ); ?></td></tr><?php endif; ?>
+                        <?php if ( $stock_note ) : ?><tr><th>Stock / availability</th><td><?php echo esc_html( $stock_note ); ?></td></tr><?php endif; ?>
+                    </tbody>
+                </table>
+            </section>
+        </div>
+
+        <?php if ( $related_products ) : ?>
+            <section class="pdp-related">
+                <div class="section-head">
+                    <div>
+                        <span class="eyebrow">Related products</span>
+                        <h2>You may also like</h2>
+                    </div>
+                    <a class="section-link" href="<?php echo esc_url( wc_get_page_permalink( 'shop' ) ); ?>">Shop all <span aria-hidden="true">&#8594;</span></a>
+                </div>
+                <div class="product-grid">
+                    <?php foreach ( $related_products as $related_product ) : ?>
+                        <?php echo jsd_get_product_card( $related_product ); ?>
+                    <?php endforeach; ?>
+                </div>
+            </section>
+        <?php endif; ?>
+
+        <section class="pdp-reviews">
+            <?php comments_template(); ?>
+        </section>
+    </div>
+
+    <?php do_action( 'woocommerce_after_single_product_summary' ); ?>
+</div>
