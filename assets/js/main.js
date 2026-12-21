@@ -413,14 +413,18 @@
       btn.setAttribute("aria-pressed", active ? "true" : "false");
     });
     var inStock = button.dataset.inStock === "1";
+    var hasPrice = button.dataset.hasPrice === "1";
+    var purchasable = hasPrice && inStock;
     var priceEl = form.querySelector("[data-card-price]");
-    if (priceEl) priceEl.textContent = button.dataset.price || "Price on request";
+    if (priceEl) priceEl.innerHTML = button.dataset.priceHtml || "";
     setStockUI(form.querySelector("[data-card-stock]"), inStock);
     var addBtn = form.querySelector("[data-add-btn]");
     if (addBtn) {
-      addBtn.disabled = !inStock;
+      addBtn.disabled = !purchasable;
       var label = addBtn.querySelector("[data-add-label]");
-      if (label) label.textContent = inStock ? "Add to Cart" : "Out of stock";
+      if (label) {
+        label.textContent = !hasPrice ? "Price on request" : (inStock ? "Add to Cart" : "Out of stock");
+      }
     }
     updateHiddenVariation(form, button);
     updateCardMedia(button);
@@ -494,19 +498,25 @@
       btn.setAttribute("aria-pressed", active ? "true" : "false");
     });
     var inStock = button.dataset.inStock === "1";
+    var hasPrice = button.dataset.hasPrice === "1";
+    var purchasable = hasPrice && inStock && button.dataset.purchasable !== "0";
     var priceEl = scope.querySelector("[data-pdp-price]");
-    if (priceEl) priceEl.textContent = button.dataset.price || "Price on request";
+    if (priceEl) priceEl.innerHTML = button.dataset.priceHtml || "";
     setStockUI(scope.querySelector("[data-pdp-stock]"), inStock);
     var addBtn = form.querySelector("[data-pdp-add]");
     var buyBtn = form.querySelector("[data-pdp-buy]");
     if (addBtn) {
-      addBtn.disabled = !inStock;
+      addBtn.disabled = !purchasable;
       var label = addBtn.querySelector("[data-add-label]");
-      if (label) label.textContent = inStock ? "Add to Cart" : "Out of stock";
+      if (label) {
+        label.textContent = !hasPrice ? "Price on request" : (inStock ? "Add to Cart" : "Out of stock");
+      }
     }
-    if (buyBtn) buyBtn.disabled = !inStock;
+    if (buyBtn) buyBtn.disabled = !purchasable;
     var oos = form.querySelector("[data-pdp-oos]");
-    if (oos) oos.hidden = inStock;
+    if (oos) oos.hidden = !(hasPrice && !inStock);
+    var unavailable = form.querySelector("[data-pdp-unavailable]");
+    if (unavailable) unavailable.hidden = hasPrice;
     var resetBtn = scope.querySelector("[data-pdp-pack-reset]");
     if (resetBtn) resetBtn.hidden = false;
     updateHiddenVariation(form, button);
@@ -531,14 +541,26 @@
     }
     if (buyBtn) buyBtn.disabled = true;
     var priceEl = scope.querySelector("[data-pdp-price]");
-    if (priceEl) priceEl.textContent = "Select a pack";
+    if (priceEl) {
+      var initialPrice = priceEl.getAttribute("data-initial-price-html");
+      if (initialPrice) {
+        priceEl.innerHTML = initialPrice;
+      } else {
+        priceEl.textContent = "";
+      }
+    }
     var stockEl = scope.querySelector("[data-pdp-stock]");
     if (stockEl) {
-      stockEl.textContent = "";
+      var initialText = stockEl.getAttribute("data-initial-text") || "";
+      var initialClass = stockEl.getAttribute("data-initial-class") || "";
+      stockEl.textContent = initialText;
       stockEl.classList.remove("is-instock", "is-out");
+      if (initialClass) stockEl.classList.add(initialClass);
     }
     var oos = form.querySelector("[data-pdp-oos]");
     if (oos) oos.hidden = true;
+    var unavailable = form.querySelector("[data-pdp-unavailable]");
+    if (unavailable) unavailable.hidden = true;
     var resetBtn = scope.querySelector("[data-pdp-pack-reset]");
     if (resetBtn) resetBtn.hidden = true;
     var root = form.closest(".jsd-single-product, #product") || document;
@@ -663,6 +685,12 @@
         return true;
       }
     }
+    var activePack = form.querySelector("[data-pdp-pack].is-active, [data-pack-btn].is-active");
+    if (activePack && activePack.dataset.hasPrice === "0") {
+      if (event) event.preventDefault();
+      showToast("This pack does not have a price configured.", "error");
+      return true;
+    }
     if (!front.wcAjaxUrl || !window.fetch || !window.FormData) return false;
 
     var variationInput = form.querySelector("[data-variation-input]");
@@ -675,7 +703,7 @@
     var qty = qtyInput ? clampQty(qtyInput.value) : 1;
 
     var priceEl = form.closest(".pdp-summary") ? form.closest(".pdp-summary").querySelector("[data-pdp-price]") : (form.closest("[data-card-form]") ? form.closest("[data-card-form]").querySelector("[data-card-price]") : null);
-    var priceText = priceEl ? priceEl.textContent : "";
+    var priceText = activePack && activePack.dataset.price ? activePack.dataset.price : (priceEl ? priceEl.textContent : "");
 
     if (event) event.preventDefault();
 

@@ -6,37 +6,60 @@ if ( ! $product ) {
 }
 $card_args = isset( $args['card_args'] ) && is_array( $args['card_args'] ) ? $args['card_args'] : array();
 
-$permalink   = get_permalink( $product->get_id() );
-$on_request  = jsd_is_price_on_request( $product );
-$options     = jsd_product_pack_options( $product );
-$default     = $options ? $options[0] : null;
-$default_index = 0;
+$permalink        = get_permalink( $product->get_id() );
+$on_request       = jsd_is_price_on_request( $product );
+$options          = jsd_product_pack_options( $product );
+$is_variable      = $product->is_type( 'variable' );
+$is_variable_multi = $is_variable && count( $options ) > 1;
+$default          = null;
+$default_index    = -1;
+if ( $options && ! $is_variable_multi ) {
+    $default       = $options[0];
+    $default_index = 0;
+}
 $requested_pack = isset( $_GET['pack'] ) ? sanitize_text_field( wp_unslash( $_GET['pack'] ) ) : '';
 if ( $requested_pack && in_array( $requested_pack, array( '1L', '4L', '10L', '20L' ), true ) ) {
     foreach ( $options as $opt_index => $opt ) {
         if ( isset( $opt['pack'] ) && $opt['pack'] === $requested_pack ) {
-            $default = $opt;
+            $default       = $opt;
             $default_index = $opt_index;
             break;
         }
     }
 }
-$packs       = jsd_pack_sizes( $product );
-$image       = jsd_product_image_data( $product, 'medium_large', $card_args );
-$terms       = get_the_terms( $product->get_id(), 'product_cat' );
-$term        = ( $terms && ! is_wp_error( $terms ) ) ? $terms[0] : null;
+$packs        = jsd_pack_sizes( $product );
+$image        = jsd_product_image_data( $product, 'medium_large', $card_args );
+$terms        = get_the_terms( $product->get_id(), 'product_cat' );
+$term         = ( $terms && ! is_wp_error( $terms ) ) ? $terms[0] : null;
 $category_name = $term ? $term->name : '';
 $category_link = $term ? get_term_link( $term ) : '';
-$range       = $product->get_meta( '_jsd_range', true );
-$range_label = 'premium' === $range ? 'Premium' : ( 'economy' === $range ? 'Economy' : 'Enquiry' );
-$benefit     = jsd_product_short_benefit( $product, 12 );
-$rating      = jsd_product_rating_html( $product );
-$in_stock    = $product->is_in_stock();
-if ( $default && ! $default['in_stock'] ) {
-    $in_stock = false;
+$range        = $product->get_meta( '_jsd_range', true );
+$range_label  = 'premium' === $range ? 'Premium' : ( 'economy' === $range ? 'Economy' : 'Enquiry' );
+$benefit      = jsd_product_short_benefit( $product, 12 );
+$rating       = jsd_product_rating_html( $product );
+
+$any_in_stock = false;
+foreach ( $options as $option ) {
+    if ( ! empty( $option['in_stock'] ) ) {
+        $any_in_stock = true;
+        break;
+    }
 }
-$price_text  = $on_request ? 'Price on request' : ( $default && $default['price_text'] ? $default['price_text'] : '—' );
-$wa_message  = 'Hello JSD Paints, I would like to enquire about ' . $product->get_name() . '. Please share current pricing and availability.';
+$in_stock          = $default ? ! empty( $default['in_stock'] ) : $any_in_stock;
+$default_has_price = $default ? ! empty( $default['has_price'] ) : false;
+$can_add           = $default && $default_has_price && $in_stock && ! empty( $default['purchasable'] );
+$initial_price_html = $default ? $default['price_html'] : jsd_product_price_html( $product );
+$wa_message        = 'Hello JSD Paints, I would like to enquire about ' . $product->get_name() . '. Please share current pricing and availability.';
+
+if ( ! $default ) {
+    $button_label = 'Select a pack';
+} elseif ( ! $default_has_price ) {
+    $button_label = 'Price on request';
+} elseif ( ! $in_stock ) {
+    $button_label = 'Out of stock';
+} else {
+    $button_label = 'Add to Cart';
+}
 ?>
 <article <?php wc_product_class( 'pcard', $product ); ?>>
     <div class="pcard__media pcard__media--<?php echo esc_attr( $image['fit'] ); ?>"
@@ -65,16 +88,18 @@ $wa_message  = 'Hello JSD Paints, I would like to enquire about ' . $product->ge
         <?php if ( $benefit ) : ?><p class="pcard__benefit"><?php echo esc_html( $benefit ); ?></p><?php endif; ?>
 
         <?php if ( ! $on_request && $options ) : ?>
-            <form class="pcard__form" method="post" action="<?php echo esc_url( $permalink ); ?>" data-card-form data-product-id="<?php echo esc_attr( $product->get_id() ); ?>">
+            <form class="pcard__form" method="post" action="<?php echo esc_url( $permalink ); ?>" data-card-form data-product-id="<?php echo esc_attr( $product->get_id() ); ?>" data-variable="<?php echo $is_variable ? '1' : '0'; ?>">
                 <?php if ( count( $options ) > 1 ) : ?>
                     <div class="pcard__packs" role="group" aria-label="Select pack size for <?php echo esc_attr( $product->get_name() ); ?>">
                         <?php foreach ( $options as $index => $option ) : ?>
                             <button type="button"
-                                class="pack-pill<?php echo $default_index === $index ? ' is-active' : ''; ?><?php echo empty( $option['in_stock'] ) ? ' is-oos' : ''; ?>"
+                                class="pack-pill<?php echo $default_index === $index ? ' is-active' : ''; ?><?php echo empty( $option['in_stock'] ) ? ' is-oos' : ''; ?><?php echo empty( $option['has_price'] ) ? ' is-unpriced' : ''; ?>"
                                 data-pack-btn
                                 data-variation="<?php echo esc_attr( $option['id'] ); ?>"
                                 data-pack="<?php echo esc_attr( $option['pack'] ); ?>"
                                 data-price="<?php echo esc_attr( $option['price_text'] ); ?>"
+                                data-price-html="<?php echo esc_attr( $option['price_html'] ); ?>"
+                                data-has-price="<?php echo ! empty( $option['has_price'] ) ? '1' : '0'; ?>"
                                 data-in-stock="<?php echo ! empty( $option['in_stock'] ) ? '1' : '0'; ?>"
                                 data-attr-key="<?php echo esc_attr( $option['attr_key'] ); ?>"
                                 data-attr-value="<?php echo esc_attr( $option['pack'] ); ?>"
@@ -89,17 +114,17 @@ $wa_message  = 'Hello JSD Paints, I would like to enquire about ' . $product->ge
                     </div>
                 <?php else : ?>
                     <div class="pcard__packs pcard__packs--single">
-                        <span class="pack-chip"><?php echo esc_html( $default['pack'] ? $default['pack'] : 'Single pack' ); ?></span>
+                        <span class="pack-chip"><?php echo esc_html( $default && $default['pack'] ? $default['pack'] : 'Single pack' ); ?></span>
                     </div>
                 <?php endif; ?>
 
                 <div class="pcard__price-row">
-                    <span class="pcard__price" data-card-price><?php echo esc_html( $price_text ); ?></span>
+                    <span class="pcard__price" data-card-price data-initial-price-html="<?php echo esc_attr( $initial_price_html ); ?>"><?php echo wp_kses_post( $initial_price_html ); ?></span>
                     <span class="pcard__stock<?php echo $in_stock ? ' is-instock' : ' is-out'; ?>" data-card-stock><?php echo $in_stock ? 'In stock' : 'Out of stock'; ?></span>
                 </div>
 
                 <input type="hidden" name="add-to-cart" value="<?php echo esc_attr( $product->get_id() ); ?>">
-                <input type="hidden" name="variation_id" value="<?php echo $product->is_type( 'variable' ) && $default ? esc_attr( $default['id'] ) : ''; ?>" data-variation-input>
+                <input type="hidden" name="variation_id" value="<?php echo $is_variable && $default ? esc_attr( $default['id'] ) : ''; ?>" data-variation-input>
                 <?php if ( $default && ! empty( $default['attrs'] ) ) : ?>
                     <?php foreach ( $default['attrs'] as $attr_key => $attr_val ) : ?>
                         <input type="hidden" name="attribute_<?php echo esc_attr( $attr_key ); ?>" value="<?php echo esc_attr( $attr_val ); ?>" data-attr-input>
@@ -107,9 +132,9 @@ $wa_message  = 'Hello JSD Paints, I would like to enquire about ' . $product->ge
                 <?php endif; ?>
                 <input type="hidden" name="quantity" value="1">
 
-                <button type="submit" class="btn btn--primary btn--block pcard__add" data-add-btn <?php disabled( ! $in_stock ); ?>>
+                <button type="submit" class="btn btn--primary btn--block pcard__add" data-add-btn <?php disabled( ! $can_add ); ?>>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14l1.2 13H3.8L5 7Z"/><path d="M9 7V5.5a3 3 0 0 1 6 0V7"/></svg>
-                    <span data-add-label><?php echo $in_stock ? 'Add to Cart' : 'Out of stock'; ?></span>
+                    <span data-add-label><?php echo esc_html( $button_label ); ?></span>
                 </button>
             </form>
         <?php else : ?>
@@ -119,12 +144,18 @@ $wa_message  = 'Hello JSD Paints, I would like to enquire about ' . $product->ge
                 </div>
             <?php endif; ?>
             <div class="pcard__price-row">
-                <span class="pcard__price">Price on request</span>
+                <span class="pcard__price"><?php echo wp_kses_post( jsd_product_price_html( $product ) ); ?></span>
                 <span class="pcard__stock<?php echo $in_stock ? ' is-instock' : ' is-out'; ?>"><?php echo $in_stock ? 'In stock' : 'Out of stock'; ?></span>
             </div>
-            <a class="btn btn--outline btn--block pcard__add" href="<?php echo esc_url( jsd_whatsapp_link( $wa_message ) ); ?>" target="_blank" rel="noopener">
-                Enquire on WhatsApp
-            </a>
+            <?php if ( $on_request ) : ?>
+                <a class="btn btn--outline btn--block pcard__add" href="<?php echo esc_url( jsd_whatsapp_link( $wa_message ) ); ?>" target="_blank" rel="noopener">
+                    Enquire on WhatsApp
+                </a>
+            <?php else : ?>
+                <a class="btn btn--outline btn--block pcard__add" href="<?php echo esc_url( $permalink ); ?>">
+                    View product
+                </a>
+            <?php endif; ?>
         <?php endif; ?>
         <a class="pcard__view" href="<?php echo esc_url( $permalink ); ?>">View product <span aria-hidden="true">&#8594;</span></a>
     </div>

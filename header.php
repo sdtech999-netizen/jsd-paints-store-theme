@@ -5,6 +5,8 @@ $cart_url    = function_exists( 'wc_get_cart_url' ) ? wc_get_cart_url() : home_u
 $account_url = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : home_url( '/my-account/' );
 $categories  = jsd_shop_categories();
 $custom_logo_id = get_theme_mod( 'custom_logo' );
+$announcement_text = (string) jsd_get_option( 'announcement_text' );
+$announcement_note = (string) jsd_get_option( 'announcement_note' );
 ?><!doctype html>
 <html <?php language_attributes(); ?>>
 <head>
@@ -21,7 +23,10 @@ $custom_logo_id = get_theme_mod( 'custom_logo' );
         <div class="container header-top__inner">
             <p class="header-top__msg">
                 <span class="header-top__dot" aria-hidden="true"></span>
-                Genuine JSD Paints &middot; Made in Chennai &middot; Pan-India shipping
+                <?php echo esc_html( $announcement_text ); ?>
+                <?php if ( '' !== $announcement_note ) : ?>
+                    <span class="header-top__note">&middot; <?php echo esc_html( $announcement_note ); ?></span>
+                <?php endif; ?>
             </p>
             <div class="header-top__links">
                 <a href="<?php echo esc_url( jsd_page_url( 'order-tracking' ) ); ?>">Track order</a>

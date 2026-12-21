@@ -1,7 +1,7 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 
-define( 'JSD_THEME_VERSION', '2.1.1' );
+define( 'JSD_THEME_VERSION', '2.2.0' );
 define( 'JSD_THEME_DIR', get_template_directory() );
 define( 'JSD_THEME_URI', get_template_directory_uri() );
 

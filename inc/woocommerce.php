@@ -47,11 +47,47 @@ function jsd_purge_product_caches( $post_id ) {
 add_action( 'save_post_product', 'jsd_purge_product_caches', 20, 1 );
 add_action( 'save_post_product_variation', 'jsd_purge_product_caches', 20, 1 );
 
+add_filter( 'woocommerce_is_purchasable', function ( $purchasable, $product ) {
+    if ( ! $purchasable || ! $product ) {
+        return $purchasable;
+    }
+    return jsd_product_has_price( $product );
+}, 10, 2 );
+
+add_filter( 'woocommerce_variation_is_purchasable', function ( $purchasable, $variation ) {
+    if ( ! $purchasable || ! $variation ) {
+        return $purchasable;
+    }
+    return jsd_product_has_price( $variation );
+}, 10, 2 );
+
+add_filter( 'woocommerce_add_to_cart_validation', function ( $passed, $product_id, $quantity, $variation_id = 0, $variations = array() ) {
+    if ( ! $passed ) {
+        return $passed;
+    }
+    $product = $variation_id ? wc_get_product( $variation_id ) : wc_get_product( $product_id );
+    if ( ! $product ) {
+        return $passed;
+    }
+    if ( ! jsd_product_has_price( $product ) ) {
+        wc_add_notice( 'This item does not have a price configured yet and cannot be purchased online. Please choose another pack or enquire for pricing.', 'error' );
+        return false;
+    }
+    return $passed;
+}, 10, 5 );
+
 add_filter( 'woocommerce_get_availability_text', function ( $text, $product ) {
     if ( $product && ! $product->is_in_stock() ) {
         return 'Out of stock';
     }
-    return 'In stock — availability confirmed before dispatch';
+    $base = trim( wp_strip_all_tags( (string) $text ) );
+    if ( '' === $base ) {
+        $base = 'In stock';
+    }
+    if ( false !== stripos( $base, 'availability confirmed' ) ) {
+        return $base;
+    }
+    return $base . ' - availability confirmed before dispatch';
 }, 10, 2 );
 
 add_filter( 'woocommerce_thankyou_order_received_text', function ( $text, $order ) {
@@ -355,33 +391,48 @@ function jsd_render_product_meta_box( $post ) {
     }
     wp_nonce_field( 'jsd_product_details', 'jsd_product_details_nonce' );
     $range = $product->get_meta( '_jsd_range', true );
-    $on_request = 'yes' === $product->get_meta( '_jsd_price_on_request', true ) ? 'yes' : '';
     $packs = $product->get_meta( '_jsd_pack_sizes', true );
     $packs = is_array( $packs ) ? implode( ', ', $packs ) : (string) $packs;
     $benefits = $product->get_meta( '_jsd_benefits', true );
     $benefits = is_array( $benefits ) ? implode( "\n", $benefits ) : (string) $benefits;
+    $pack_image_id = absint( $product->get_meta( '_jsd_pack_image_id', true ) );
     $fields = array(
         'application' => array( 'Application', (string) $product->get_meta( '_jsd_application', true ), 'textarea' ),
         'benefits'    => array( 'Benefits (one per line)', $benefits, 'textarea' ),
         'suitability' => array( 'Suitability', (string) $product->get_meta( '_jsd_suitability', true ), 'text' ),
         'finish'      => array( 'Finish', (string) $product->get_meta( '_jsd_finish', true ), 'text' ),
-        'pack_image_id' => array( 'Optional JSD pack overlay image (attachment ID, secondary overlay only)', (string) $product->get_meta( '_jsd_pack_image_id', true ), 'text' ),
         'stock_note'  => array( 'Stock / availability note', (string) $product->get_meta( '_jsd_stock_note', true ), 'text' ),
         'warranty'    => array( 'Warranty wording', (string) $product->get_meta( '_jsd_warranty', true ), 'text' ),
         'price_note'  => array( 'Price note', (string) $product->get_meta( '_jsd_price_note', true ), 'text' ),
     );
     ?>
     <div class="jsd-meta-grid">
-        <p><label><strong>Range</strong></label><br>
+        <p><label><strong>Product badge / range</strong></label><br>
             <select name="jsd_range">
                 <option value="" <?php selected( $range, '' ); ?>>Not set</option>
                 <option value="economy" <?php selected( $range, 'economy' ); ?>>Economy</option>
                 <option value="premium" <?php selected( $range, 'premium' ); ?>>Premium</option>
-                <option value="enquire" <?php selected( $range, 'enquire' ); ?>>Enquire / price on request</option>
+                <option value="enquire" <?php selected( $range, 'enquire' ); ?>>Enquire</option>
             </select>
+            <span class="description">Controls the card badge and the optional range filter. Prices always come from WooCommerce.</span>
         </p>
-        <p><label><input type="checkbox" name="jsd_price_on_request" value="yes" <?php checked( $on_request, 'yes' ); ?>> Price on request (enquiry only, no add to cart)</label></p>
-        <p><label><strong>Pack sizes (comma-separated)</strong></label><br><input type="text" class="large-text" name="jsd_pack_sizes" value="<?php echo esc_attr( $packs ); ?>"></p>
+        <p><label><strong>Pack sizes (comma-separated)</strong></label><br><input type="text" class="large-text" name="jsd_pack_sizes" value="<?php echo esc_attr( $packs ); ?>"><br><span class="description">Used for simple and enquiry products. Variable product pack sizes are generated automatically from variations.</span></p>
+        <p>
+            <label><strong>Optional JSD pack overlay image</strong></label>
+            <span data-jsd-media-field>
+                <input type="hidden" name="jsd_pack_image_id" value="<?php echo esc_attr( $pack_image_id ); ?>" data-jsd-media-id>
+                <span data-jsd-media-preview>
+                    <?php if ( $pack_image_id ) : ?>
+                        <?php echo wp_get_attachment_image( $pack_image_id, 'thumbnail', false, array( 'style' => 'max-width:120px;height:auto;border-radius:6px;display:block;margin:8px 0;' ) ); ?>
+                    <?php endif; ?>
+                </span>
+                <span style="display:block;margin:8px 0;">
+                    <button type="button" class="button" data-jsd-media-pick><?php echo $pack_image_id ? 'Change image' : 'Select image'; ?></button>
+                    <button type="button" class="button" data-jsd-media-clear>Remove</button>
+                </span>
+            </span>
+            <span class="description">Secondary pack-shot overlay only. The WooCommerce Product Image and gallery remain the primary native image controls.</span>
+        </p>
         <?php foreach ( $fields as $name => $field ) : ?>
             <p>
                 <label><strong><?php echo esc_html( $field[0] ); ?></strong></label><br>
@@ -392,8 +443,9 @@ function jsd_render_product_meta_box( $post ) {
                 <?php endif; ?>
             </p>
         <?php endforeach; ?>
-        <p class="description">The WooCommerce <strong>Product Image</strong> (featured image) is the primary image on product cards, shop, category, search, related products and the product page. The optional JSD pack overlay is only shown as a secondary pack-shot overlay when it is not already in the product gallery and never replaces the Product Image. The product gallery stays independent and can be added to, removed from or reordered normally.</p>
-        <p class="description">Stock status shown on the storefront is a placeholder until the business owner confirms physical stock. Fill verified shipping weight and dimensions in the WooCommerce Shipping tab for weight-based rates.</p>
+        <p class="description"><strong>Pricing:</strong> all prices, sale prices and variation prices are controlled in the native WooCommerce Product Data panel. Leave a price empty to show <em>Price on request</em> and disable online purchase. An explicitly configured zero price is treated as a real price.</p>
+        <p class="description">The WooCommerce <strong>Product Image</strong> (featured image) is the primary image on product cards, shop, category, search, related products and the product page. The product gallery is managed natively in WooCommerce and stays independent from the featured image. The optional JSD pack overlay is only shown as a secondary pack-shot overlay when it is not already in the product gallery and never replaces the Product Image.</p>
+        <p class="description">Stock status, SKU, variation pack sizes, variation images and availability are managed natively in WooCommerce. Add verified shipping weights and dimensions in the WooCommerce Shipping tab for weight-based rates.</p>
     </div>
     <?php
 }
@@ -411,7 +463,6 @@ add_action( 'save_post_product', function ( $post_id ) {
 
     $range = isset( $_POST['jsd_range'] ) ? sanitize_key( wp_unslash( $_POST['jsd_range'] ) ) : '';
     update_post_meta( $post_id, '_jsd_range', in_array( $range, array( 'economy', 'premium', 'enquire' ), true ) ? $range : '' );
-    update_post_meta( $post_id, '_jsd_price_on_request', isset( $_POST['jsd_price_on_request'] ) ? 'yes' : '' );
     update_post_meta( $post_id, '_jsd_pack_sizes', isset( $_POST['jsd_pack_sizes'] ) ? sanitize_text_field( wp_unslash( $_POST['jsd_pack_sizes'] ) ) : '' );
 
     $text_fields = array( 'application', 'suitability', 'finish', 'stock_note', 'warranty', 'price_note' );

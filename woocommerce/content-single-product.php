@@ -25,7 +25,14 @@ $range_label  = 'premium' === $range ? 'Premium' : ( 'economy' === $range ? 'Eco
 $on_request   = jsd_is_price_on_request( $product );
 $packs        = jsd_pack_sizes( $product );
 $options      = jsd_product_pack_options( $product );
-$default      = $options ? $options[0] : null;
+$is_variable  = $product->is_type( 'variable' );
+$is_variable_multi = $is_variable && count( $options ) > 1;
+$default      = null;
+$default_index = -1;
+if ( $options && ! $is_variable_multi && ! $on_request ) {
+    $default       = $options[0];
+    $default_index = 0;
+}
 $pack_image_id = absint( $product->get_meta( '_jsd_pack_image_id', true ) );
 $application  = $product->get_meta( '_jsd_application', true );
 $benefits_raw = $product->get_meta( '_jsd_benefits', true );
@@ -46,13 +53,30 @@ if ( ! $desc_clean ) {
     $desc_clean = $summary;
 }
 $rating = jsd_product_rating_html( $product );
-$in_stock = $product->is_in_stock();
-if ( $default && empty( $default['in_stock'] ) ) {
-    $in_stock = false;
+$any_in_stock = false;
+foreach ( $options as $option ) {
+    if ( ! empty( $option['in_stock'] ) ) {
+        $any_in_stock = true;
+        break;
+    }
 }
-$price_text = $on_request ? 'Price on request' : ( $default && $default['price_text'] ? $default['price_text'] : '' );
-if ( ! $on_request && '' === $price_text && '' !== $product->get_price() ) {
-    $price_text = wp_strip_all_tags( wc_price( $product->get_price() ) );
+$in_stock = $default ? ! empty( $default['in_stock'] ) : ( $any_in_stock || $product->is_in_stock() );
+if ( $on_request ) {
+    $in_stock = $product->is_in_stock();
+}
+$default_has_price = $default ? ! empty( $default['has_price'] ) : false;
+$can_add = $default && $default_has_price && $in_stock && ! empty( $default['purchasable'] );
+$initial_price_html = $default ? $default['price_html'] : jsd_product_price_html( $product );
+$initial_stock_text = $in_stock ? 'In stock' : 'Out of stock';
+$initial_stock_class = $in_stock ? 'is-instock' : 'is-out';
+if ( ! $default ) {
+    $add_label = 'Select a pack';
+} elseif ( ! $default_has_price ) {
+    $add_label = 'Price on request';
+} elseif ( ! $in_stock ) {
+    $add_label = 'Out of stock';
+} else {
+    $add_label = 'Add to Cart';
 }
 $wa_message = 'Hello JSD Paints, I would like to enquire about ' . $product->get_name() . '.' . ( $packs ? ' Available packs: ' . implode( ', ', $packs ) . '.' : '' ) . ' Please share current pricing and availability.';
 
@@ -88,6 +112,21 @@ foreach ( $related_ids as $rid ) {
     $rp = wc_get_product( $rid );
     if ( $rp ) {
         $related_products[] = $rp;
+    }
+}
+
+$upsell_products = array();
+foreach ( $product->get_upsell_ids() as $uid ) {
+    $uid = absint( $uid );
+    if ( ! $uid || $uid === $product_id ) {
+        continue;
+    }
+    $up = wc_get_product( $uid );
+    if ( $up ) {
+        $upsell_products[] = $up;
+    }
+    if ( count( $upsell_products ) >= 4 ) {
+        break;
     }
 }
 ?>
@@ -160,8 +199,8 @@ foreach ( $related_ids as $rid ) {
 
                 <div class="pdp-buybox">
                     <div class="pdp-price-row">
-                        <span class="pdp-price" data-pdp-price><?php echo esc_html( $price_text ); ?></span>
-                        <span class="pdp-stock<?php echo $in_stock ? ' is-instock' : ' is-out'; ?>" data-pdp-stock><?php echo $in_stock ? 'In stock' : 'Out of stock'; ?></span>
+                        <span class="pdp-price" data-pdp-price data-initial-price-html="<?php echo esc_attr( $initial_price_html ); ?>"><?php echo wp_kses_post( $initial_price_html ); ?></span>
+                        <span class="pdp-stock <?php echo esc_attr( $initial_stock_class ); ?>" data-pdp-stock data-initial-text="<?php echo esc_attr( $initial_stock_text ); ?>" data-initial-class="<?php echo esc_attr( $initial_stock_class ); ?>"><?php echo esc_html( $initial_stock_text ); ?></span>
                     </div>
 
                     <?php if ( $on_request ) : ?>
@@ -176,7 +215,7 @@ foreach ( $related_ids as $rid ) {
                         <p class="pdp-enquiry-note">Current pricing and availability are confirmed on enquiry. Pack options are shown above.</p>
                         <div class="pdp-actions">
                             <a class="btn btn--primary btn--lg" href="<?php echo esc_url( jsd_whatsapp_link( $wa_message ) ); ?>" target="_blank" rel="noopener">Enquire on WhatsApp</a>
-                            <a class="btn btn--ghost btn--lg" href="tel:+917305090651">Call JSD</a>
+                            <a class="btn btn--ghost btn--lg" href="<?php echo esc_url( jsd_phone_href( jsd_phone_primary() ) ); ?>">Call JSD</a>
                         </div>
                     <?php else : ?>
                         <?php if ( $options ) : ?>
@@ -190,19 +229,22 @@ foreach ( $related_ids as $rid ) {
                                 <div class="pdp-packs" role="group" aria-label="Choose pack size">
                                     <?php foreach ( $options as $index => $option ) : ?>
                                         <button type="button"
-                                            class="pack-option<?php echo 0 === $index ? ' is-active' : ''; ?><?php echo empty( $option['in_stock'] ) ? ' is-oos' : ''; ?>"
+                                            class="pack-option<?php echo $default_index === $index ? ' is-active' : ''; ?><?php echo empty( $option['in_stock'] ) ? ' is-oos' : ''; ?><?php echo empty( $option['has_price'] ) ? ' is-unpriced' : ''; ?>"
                                             data-pdp-pack
                                             data-variation="<?php echo esc_attr( $option['id'] ); ?>"
                                             data-pack="<?php echo esc_attr( $option['pack'] ); ?>"
                                             data-price="<?php echo esc_attr( $option['price_text'] ); ?>"
+                                            data-price-html="<?php echo esc_attr( $option['price_html'] ); ?>"
+                                            data-has-price="<?php echo ! empty( $option['has_price'] ) ? '1' : '0'; ?>"
                                             data-in-stock="<?php echo ! empty( $option['in_stock'] ) ? '1' : '0'; ?>"
+                                            data-purchasable="<?php echo ! empty( $option['purchasable'] ) ? '1' : '0'; ?>"
                                             data-attr-key="<?php echo esc_attr( $option['attr_key'] ); ?>"
                                             data-attr-value="<?php echo esc_attr( $option['pack'] ); ?>"
                                             data-variation-image="<?php echo esc_url( $option['image_url'] ); ?>"
                                             data-variation-srcset="<?php echo esc_attr( $option['image_srcset'] ); ?>"
                                             data-variation-fit="<?php echo esc_attr( $option['image_fit'] ); ?>"
                                             data-variation-image-id="<?php echo esc_attr( $option['image_id'] ); ?>"
-                                            aria-pressed="<?php echo 0 === $index ? 'true' : 'false'; ?>">
+                                            aria-pressed="<?php echo $default_index === $index ? 'true' : 'false'; ?>">
                                             <strong><?php echo esc_html( $option['pack'] ); ?></strong>
                                             <span><?php echo esc_html( $option['price_text'] ); ?></span>
                                         </button>
@@ -211,9 +253,9 @@ foreach ( $related_ids as $rid ) {
                             </div>
                         <?php endif; ?>
 
-                        <form class="cart pdp-cart-form" method="post" action="<?php echo esc_url( get_permalink( $product_id ) ); ?>" data-pdp-form data-product-id="<?php echo esc_attr( $product_id ); ?>"<?php echo $product->is_type( 'variable' ) ? ' data-variable="1"' : ''; ?>>
+                        <form class="cart pdp-cart-form" method="post" action="<?php echo esc_url( get_permalink( $product_id ) ); ?>" data-pdp-form data-product-id="<?php echo esc_attr( $product_id ); ?>" data-variable="<?php echo $is_variable ? '1' : '0'; ?>">
                             <input type="hidden" name="add-to-cart" value="<?php echo esc_attr( $product_id ); ?>">
-                            <input type="hidden" name="variation_id" value="<?php echo $product->is_type( 'variable' ) && $default ? esc_attr( $default['id'] ) : ''; ?>" data-variation-input>
+                            <input type="hidden" name="variation_id" value="<?php echo $is_variable && $default ? esc_attr( $default['id'] ) : ''; ?>" data-variation-input>
                             <?php if ( $default && ! empty( $default['attrs'] ) ) : ?>
                                 <?php foreach ( $default['attrs'] as $attr_key => $attr_val ) : ?>
                                     <input type="hidden" name="attribute_<?php echo esc_attr( $attr_key ); ?>" value="<?php echo esc_attr( $attr_val ); ?>" data-attr-input>
@@ -231,13 +273,14 @@ foreach ( $related_ids as $rid ) {
                             </div>
 
                             <div class="pdp-actions">
-                                <button type="submit" class="btn btn--primary btn--lg single_add_to_cart_button" data-pdp-add <?php disabled( ! $in_stock ); ?>>
+                                <button type="submit" class="btn btn--primary btn--lg single_add_to_cart_button" data-pdp-add <?php disabled( ! $can_add ); ?>>
                                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14l1.2 13H3.8L5 7Z"/><path d="M9 7V5.5a3 3 0 0 1 6 0V7"/></svg>
-                                    <span data-add-label>Add to Cart</span>
+                                    <span data-add-label><?php echo esc_html( $add_label ); ?></span>
                                 </button>
-                                <button type="submit" class="btn btn--sun btn--lg jsd-buy-now" name="jsd_buy_now" value="1" data-pdp-buy <?php disabled( ! $in_stock ); ?>>Buy Now</button>
+                                <button type="submit" class="btn btn--sun btn--lg jsd-buy-now" name="jsd_buy_now" value="1" data-pdp-buy <?php disabled( ! $can_add ); ?>>Buy Now</button>
                             </div>
                             <p class="pdp-oos" data-pdp-oos hidden>This pack is currently out of stock. Choose another pack size.</p>
+                            <p class="pdp-oos" data-pdp-unavailable hidden>This pack does not have a price configured. Choose another pack size or enquire for pricing.</p>
                         </form>
                     <?php endif; ?>
                 </div>
@@ -253,7 +296,7 @@ foreach ( $related_ids as $rid ) {
                         <button class="btn btn--primary" type="submit">Check PIN</button>
                     </form>
                     <p class="pin-message" data-pin-message aria-live="polite"></p>
-                    <p class="pdp-delivery__note">Delivered across India. Courier serviceability and shipping charges are confirmed before dispatch.</p>
+                    <p class="pdp-delivery__note"><?php echo esc_html( jsd_get_option( 'pdp_delivery_note' ) ); ?></p>
                 </div>
 
                 <ul class="pdp-trust">
@@ -332,6 +375,23 @@ foreach ( $related_ids as $rid ) {
                 <div class="product-grid product-grid--related">
                     <?php foreach ( $related_products as $related_product ) : ?>
                         <?php echo jsd_get_product_card( $related_product, array( 'sizes' => '(max-width: 480px) 50vw, (max-width: 768px) 50vw, (max-width: 1024px) 33vw, 305px' ) ); ?>
+                    <?php endforeach; ?>
+                </div>
+            </section>
+        <?php endif; ?>
+
+        <?php if ( $upsell_products ) : ?>
+            <section class="pdp-related pdp-upsells">
+                <div class="section-head">
+                    <div>
+                        <span class="eyebrow">Upsells</span>
+                        <h2>Complete your project</h2>
+                    </div>
+                    <a class="section-link" href="<?php echo esc_url( wc_get_page_permalink( 'shop' ) ); ?>">Shop all <span aria-hidden="true">&#8594;</span></a>
+                </div>
+                <div class="product-grid product-grid--related">
+                    <?php foreach ( $upsell_products as $upsell_product ) : ?>
+                        <?php echo jsd_get_product_card( $upsell_product, array( 'sizes' => '(max-width: 480px) 50vw, (max-width: 768px) 50vw, (max-width: 1024px) 33vw, 305px' ) ); ?>
                     <?php endforeach; ?>
                 </div>
             </section>

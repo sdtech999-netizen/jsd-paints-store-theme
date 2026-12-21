@@ -42,61 +42,101 @@ $premium_products = function_exists( 'wc_get_products' ) ? wc_get_products( arra
     ),
 ) ) : array();
 
-$hero_product = jsd_get_product_by_slug( 'premium-royal-glossy-finish' );
+$hero_product = null;
+$hero_product_setting = absint( jsd_get_option( 'hero_product_id', 0 ) );
+if ( $hero_product_setting ) {
+    $hero_product = wc_get_product( $hero_product_setting );
+}
 if ( ! $hero_product && $bestsellers ) {
     $hero_product = $bestsellers[0];
+}
+if ( ! $hero_product && $featured_all ) {
+    $hero_product = $featured_all[0];
 }
 $hero_image = $hero_product ? jsd_product_image_data( $hero_product, 'medium_large', array(
     'sizes'   => '(max-width: 700px) 90vw, 220px',
     'loading' => 'eager',
     'eager'   => true,
 ) ) : array( 'html' => '', 'fit' => 'contain', 'is_pack' => false );
-$hero_price = $hero_product ? jsd_price_from_text( $hero_product ) : '';
+
+$hero_banner_id = absint( jsd_get_option( 'hero_image_id', 0 ) );
+$hero_banner_alt = (string) jsd_get_option( 'hero_image_alt' );
+if ( $hero_banner_id ) {
+    $hero_banner_html = wp_get_attachment_image( $hero_banner_id, 'jsd-wide', false, array(
+        'alt'           => $hero_banner_alt,
+        'class'         => 'shop-hero__img',
+        'loading'       => 'eager',
+        'fetchpriority' => 'high',
+        'decoding'      => 'async',
+        'sizes'         => '(max-width: 960px) 100vw, 760px',
+    ) );
+} else {
+    $hero_banner_html = jsd_media_image( 'interior-sage.jpg', $hero_banner_alt, 'shop-hero__img', 'jsd-wide', array(
+        'loading'       => 'eager',
+        'fetchpriority' => 'high',
+        'sizes'         => '(max-width: 960px) 100vw, 760px',
+    ) );
+}
+$hero_tile_image_id = absint( jsd_get_option( 'hero_tile_image_id', 0 ) );
+$hero_tile_alt = (string) jsd_get_option( 'hero_tile_image_alt' );
+if ( $hero_tile_image_id ) {
+    $hero_tile_html = wp_get_attachment_image( $hero_tile_image_id, 'medium_large', false, array(
+        'alt'      => $hero_tile_alt,
+        'loading'  => 'lazy',
+        'decoding' => 'async',
+        'sizes'    => '(max-width: 700px) 100vw, 120px',
+    ) );
+} else {
+    $hero_tile_html = jsd_media_image( 'editorial/ext-primer-house.webp', $hero_tile_alt, '', 'medium_large', array(
+        'sizes' => '(max-width: 700px) 100vw, 120px',
+    ) );
+}
 
 $purposes = array(
     array(
         'title' => 'Interior walls',
         'desc'  => 'Emulsions and finishes for living rooms, bedrooms and more',
         'slug'  => 'interior-paints',
-        'img'   => 'editorial/living-green.webp',
-        'alt'   => 'Living room with a soft green painted wall',
     ),
     array(
         'title' => 'Exterior walls',
         'desc'  => 'Weather-ready emulsions for facades and outside walls',
         'slug'  => 'exterior-paints',
-        'img'   => 'editorial/exterior-villa.webp',
-        'alt'   => 'House exterior with freshly painted walls',
     ),
     array(
         'title' => 'Waterproofing &amp; damp proof',
         'desc'  => 'Terrace, roof and damp-proof coating options',
         'slug'  => 'damp-proof-waterproofing',
-        'img'   => 'editorial/roof-terrace.webp',
-        'alt'   => 'Worker applying a protective coating to a terrace',
     ),
     array(
         'title' => 'Surface preparation',
         'desc'  => 'Interior and exterior primers before the topcoat',
         'slug'  => 'primers',
-        'img'   => 'editorial/painter-wall.webp',
-        'alt'   => 'Painter preparing a wall with a roller',
     ),
     array(
         'title' => 'Ceilings',
         'desc'  => 'Smooth matte finishes for ceilings',
         'slug'  => 'ceiling-paints',
-        'img'   => 'editorial/ceiling-white.webp',
-        'alt'   => 'Bright room with a clean white ceiling',
     ),
     array(
         'title' => 'Floor &amp; speciality',
         'desc'  => 'Purpose-built coatings for specific surfaces',
         'slug'  => 'speciality-coatings',
-        'img'   => 'editorial/floor-concrete.webp',
-        'alt'   => 'Freshly coated concrete floor',
     ),
 );
+
+$hero_cta_primary_url = trim( (string) jsd_get_option( 'hero_cta_primary_url' ) );
+if ( '' === $hero_cta_primary_url ) {
+    $hero_cta_primary_url = $shop_url;
+}
+$hero_cta_secondary_url = trim( (string) jsd_get_option( 'hero_cta_secondary_url' ) );
+if ( '' === $hero_cta_secondary_url ) {
+    $hero_cta_secondary_url = '#categories';
+}
+$hero_tile_slug = (string) jsd_get_option( 'hero_tile_category_slug' );
+if ( '' === $hero_tile_slug ) {
+    $hero_tile_slug = 'primers';
+}
 
 $popular = $categories;
 usort( $popular, function ( $a, $b ) {
@@ -120,12 +160,12 @@ $recent_reviews = get_comments( array(
         <div class="container shop-hero__grid">
             <div class="shop-hero__main">
                 <div class="shop-hero__copy">
-                    <span class="pill pill--sun">JSD Paints Online Store</span>
-                    <h1>Buy JSD Paints online. Pick your pack. We deliver.</h1>
-                    <p>Shop interior paints, exterior emulsions, primers and waterproofing with prices and pack sizes shown upfront. Check your PIN code and pay securely.</p>
+                    <span class="pill pill--sun"><?php echo esc_html( jsd_get_option( 'hero_pill' ) ); ?></span>
+                    <h1><?php echo esc_html( jsd_get_option( 'hero_title' ) ); ?></h1>
+                    <p><?php echo esc_html( jsd_get_option( 'hero_text' ) ); ?></p>
                     <div class="shop-hero__cta">
-                        <a class="btn btn--primary btn--lg" href="<?php echo esc_url( $shop_url ); ?>">Shop all paints</a>
-                        <a class="btn btn--ghost btn--lg" href="#categories">Shop by category</a>
+                        <a class="btn btn--primary btn--lg" href="<?php echo esc_url( $hero_cta_primary_url ); ?>"><?php echo esc_html( jsd_get_option( 'hero_cta_primary_label' ) ); ?></a>
+                        <a class="btn btn--ghost btn--lg" href="<?php echo esc_url( $hero_cta_secondary_url ); ?>"><?php echo esc_html( jsd_get_option( 'hero_cta_secondary_label' ) ); ?></a>
                     </div>
                     <ul class="shop-hero__trust">
                         <li><strong>1L to 20L</strong><span>Pack sizes</span></li>
@@ -134,32 +174,32 @@ $recent_reviews = get_comments( array(
                     </ul>
                 </div>
                 <div class="shop-hero__visual">
-                    <?php echo jsd_media_image( 'interior-sage.jpg', 'A freshly painted living room with sage green walls', 'shop-hero__img', 'jsd-wide', array( 'loading' => 'eager', 'fetchpriority' => 'high' ) ); ?>
-                    <span class="shop-hero__tag">Interior &amp; exterior paints</span>
+                    <?php echo $hero_banner_html; ?>
+                    <span class="shop-hero__tag"><?php echo esc_html( jsd_get_option( 'hero_tag' ) ); ?></span>
                 </div>
             </div>
 
             <div class="shop-hero__side">
                 <?php if ( $hero_product ) : ?>
                     <a class="hero-product" href="<?php echo esc_url( get_permalink( $hero_product->get_id() ) ); ?>">
-                        <span class="hero-product__eyebrow">Bestseller</span>
+                        <span class="hero-product__eyebrow"><?php echo esc_html( jsd_get_option( 'hero_product_badge' ) ); ?></span>
                         <span class="hero-product__img hero-product__img--<?php echo esc_attr( $hero_image['fit'] ); ?>">
                             <?php echo $hero_image['html']; ?>
                         </span>
                         <span class="hero-product__body">
                             <strong><?php echo esc_html( $hero_product->get_name() ); ?></strong>
-                            <span class="hero-product__price"><?php echo esc_html( $hero_price ); ?></span>
+                            <span class="hero-product__price"><?php echo wp_kses_post( jsd_product_price_html( $hero_product ) ); ?></span>
                             <span class="hero-product__cta">Shop now <span aria-hidden="true">&#8594;</span></span>
                         </span>
                     </a>
                 <?php endif; ?>
-                <a class="hero-tile" href="<?php echo esc_url( $term_link( 'primers' ) ); ?>">
+                <a class="hero-tile" href="<?php echo esc_url( $term_link( $hero_tile_slug ) ); ?>">
                     <span class="hero-tile__img">
-                        <?php echo jsd_media_image( 'editorial/ext-primer-house.webp', 'Exterior primer being applied to a house', '', 'medium_large' ); ?>
+                        <?php echo $hero_tile_html; ?>
                     </span>
                     <span class="hero-tile__body">
-                        <strong>Starting a new paint job?</strong>
-                        <span>Shop primers <span aria-hidden="true">&#8594;</span></span>
+                        <strong><?php echo esc_html( jsd_get_option( 'hero_tile_title' ) ); ?></strong>
+                        <span><?php echo esc_html( jsd_get_option( 'hero_tile_link_label' ) ); ?> <span aria-hidden="true">&#8594;</span></span>
                     </span>
                 </a>
             </div>
@@ -171,7 +211,7 @@ $recent_reviews = get_comments( array(
             <div class="section-head">
                 <div>
                     <span class="eyebrow">Shop by category</span>
-                    <h2>Find the right paint for the job</h2>
+                    <h2><?php echo esc_html( jsd_get_option( 'home_categories_title' ) ); ?></h2>
                 </div>
                 <a class="section-link" href="<?php echo esc_url( $shop_url ); ?>">View all products <span aria-hidden="true">&#8594;</span></a>
             </div>
@@ -201,8 +241,8 @@ $recent_reviews = get_comments( array(
             <div class="section-head">
                 <div>
                     <span class="eyebrow">Bestsellers</span>
-                    <h2>Popular JSD paints</h2>
-                    <p class="section-head__sub">Real prices and pack sizes on every card. Choose a pack and add to cart.</p>
+                    <h2><?php echo esc_html( jsd_get_option( 'home_featured_title' ) ); ?></h2>
+                    <p class="section-head__sub"><?php echo esc_html( jsd_get_option( 'home_featured_sub' ) ); ?></p>
                 </div>
                 <a class="section-link" href="<?php echo esc_url( $shop_url ); ?>">Shop all <span aria-hidden="true">&#8594;</span></a>
             </div>
@@ -223,15 +263,18 @@ $recent_reviews = get_comments( array(
             <div class="section-head">
                 <div>
                     <span class="eyebrow">Shop by purpose</span>
-                    <h2>What are you painting?</h2>
+                    <h2><?php echo esc_html( jsd_get_option( 'home_purpose_title' ) ); ?></h2>
                     <p class="section-head__sub">Start with the surface and we will show you the matching range.</p>
                 </div>
             </div>
             <div class="purpose-grid">
-                <?php foreach ( $purposes as $item ) : ?>
+                <?php foreach ( $purposes as $item ) :
+                    $purpose_term = get_term_by( 'slug', $item['slug'], 'product_cat' );
+                    $purpose_image = $purpose_term ? jsd_category_image_html( $purpose_term, 'medium_large' ) : '';
+                ?>
                     <a class="purpose-card" href="<?php echo esc_url( $term_link( $item['slug'] ) ); ?>">
                         <span class="purpose-card__img">
-                            <?php echo jsd_media_image( $item['img'], $item['alt'], '', 'medium_large' ); ?>
+                            <?php echo $purpose_image; ?>
                         </span>
                         <span class="purpose-card__body">
                             <strong><?php echo wp_kses_post( $item['title'] ); ?></strong>
@@ -249,8 +292,8 @@ $recent_reviews = get_comments( array(
             <div class="section-head">
                 <div>
                     <span class="eyebrow">Featured products</span>
-                    <h2>Premium picks</h2>
-                    <p class="section-head__sub">Explore the premium JSD range for a distinct finish and product story.</p>
+                    <h2><?php echo esc_html( jsd_get_option( 'home_premium_title' ) ); ?></h2>
+                    <p class="section-head__sub"><?php echo esc_html( jsd_get_option( 'home_premium_sub' ) ); ?></p>
                 </div>
                 <a class="section-link" href="<?php echo esc_url( add_query_arg( 'jsd_range', 'premium', $shop_url ) ); ?>">View premium range <span aria-hidden="true">&#8594;</span></a>
             </div>
@@ -368,15 +411,15 @@ $recent_reviews = get_comments( array(
             <div class="delivery-band">
                 <div class="delivery-band__copy">
                     <span class="eyebrow">Nationwide delivery</span>
-                    <h2>Delivering across India</h2>
-                    <p>We accept addresses from all 36 states and union territories. Enter your PIN code to validate it now — courier serviceability is confirmed before dispatch.</p>
+                    <h2><?php echo esc_html( jsd_get_option( 'delivery_title' ) ); ?></h2>
+                    <p><?php echo esc_html( jsd_get_option( 'delivery_text' ) ); ?></p>
                     <form class="pin-form" data-pin-form novalidate>
                         <label class="sr-only" for="home-pin">PIN code</label>
                         <input id="home-pin" type="text" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit PIN code" autocomplete="postal-code">
                         <button class="btn btn--primary" type="submit">Check PIN</button>
                     </form>
                     <p class="pin-message" data-pin-message aria-live="polite"></p>
-                    <p class="delivery-band__fine">Shipping charges are weight-based when configured and are shown at checkout. We do not promise delivery to a PIN code unless courier serviceability is confirmed.</p>
+                    <p class="delivery-band__fine"><?php echo esc_html( jsd_get_option( 'delivery_note' ) ); ?></p>
                 </div>
                 <ol class="delivery-steps">
                     <li><span>1</span><div><strong>Choose your paint and pack</strong><p>Prices and pack sizes are shown before you add to cart.</p></div></li>
@@ -394,7 +437,7 @@ $recent_reviews = get_comments( array(
                 <h2>Questions before you buy?</h2>
                 <p>Still unsure which product or pack to choose? Our team can help.</p>
                 <a class="btn btn--primary" href="<?php echo esc_url( jsd_whatsapp_link( 'Hello JSD Paints, I need help choosing a paint product.' ) ); ?>" target="_blank" rel="noopener">WhatsApp JSD Paints</a>
-                <a class="faq-phone" href="tel:+917305090651">Or call +91 73050 90651</a>
+                <a class="faq-phone" href="<?php echo esc_url( jsd_phone_href( jsd_phone_primary() ) ); ?>">Or call <?php echo esc_html( jsd_phone_primary() ); ?></a>
             </div>
             <div class="faq-list">
                 <div class="faq-item">
@@ -403,7 +446,7 @@ $recent_reviews = get_comments( array(
                 </div>
                 <div class="faq-item">
                     <button class="faq-q" type="button" aria-expanded="false">Are the prices on the store final? <span>+</span></button>
-                    <div class="faq-a"><p>Product prices are based on the JSD price list dated 09-05-2026 and are indicative. GST, freight, minimum order conditions and current availability are confirmed before your order is dispatched.</p></div>
+                    <div class="faq-a"><p><?php echo esc_html( jsd_get_option( 'faq_price_answer' ) ); ?></p></div>
                 </div>
                 <div class="faq-item">
                     <button class="faq-q" type="button" aria-expanded="false">Do you deliver to my PIN code? <span>+</span></button>

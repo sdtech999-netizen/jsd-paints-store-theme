@@ -3,6 +3,17 @@ defined( 'ABSPATH' ) || exit;
 $shop_url    = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'shop' ) : home_url( '/shop/' );
 $categories  = jsd_shop_categories();
 $footer_cats = array_slice( $categories, 0, 5 );
+$footer_logo_id = get_theme_mod( 'custom_logo' );
+$phone_primary = trim( (string) jsd_phone_primary() );
+$phone_secondary = trim( (string) jsd_phone_secondary() );
+$contact_email = trim( (string) jsd_contact_email() );
+$socials = array(
+    'Instagram' => (string) jsd_get_option( 'social_instagram' ),
+    'Facebook'  => (string) jsd_get_option( 'social_facebook' ),
+    'YouTube'   => (string) jsd_get_option( 'social_youtube' ),
+    'LinkedIn'  => (string) jsd_get_option( 'social_linkedin' ),
+);
+$socials = array_filter( $socials, function ( $url ) { return '' !== trim( (string) $url ); } );
 ?>
 <div class="drawer-overlay" data-cart-overlay hidden></div>
 <aside class="mini-cart-drawer" id="jsd-mini-cart" aria-label="Shopping cart" aria-hidden="true">
@@ -18,9 +29,22 @@ $footer_cats = array_slice( $categories, 0, 5 );
 <footer class="site-footer">
     <div class="container footer-top">
         <div class="footer-brand">
-            <?php echo jsd_media_image( 'jsd-logo.webp', 'JSD Paints', 'footer-logo', 'full' ); ?>
-            <p class="footer-brand__note">Shop genuine JSD Paints online — interior and exterior paints, primers, waterproofing and speciality coatings with pack sizes from 1L to 20L.</p>
-            <p class="footer-brand__legal">Jaskan SD Technologies India Pvt Ltd<br>No. 28, Ponappan Street, Vyasarpadi, Chennai, Tamil Nadu 600039</p>
+            <?php
+            if ( $footer_logo_id ) {
+                echo wp_get_attachment_image( $footer_logo_id, 'full', false, array( 'alt' => 'JSD Paints', 'class' => 'footer-logo' ) );
+            } else {
+                echo jsd_media_image( 'jsd-logo.webp', 'JSD Paints', 'footer-logo', 'full' );
+            }
+            ?>
+            <p class="footer-brand__note"><?php echo esc_html( jsd_get_option( 'footer_note' ) ); ?></p>
+            <p class="footer-brand__legal"><?php echo nl2br( esc_html( jsd_get_option( 'contact_address' ) ) ); ?></p>
+            <?php if ( $socials ) : ?>
+                <div class="footer-social">
+                    <?php foreach ( $socials as $label => $url ) : ?>
+                        <a href="<?php echo esc_url( $url ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $label ); ?></a>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
         </div>
         <div class="footer-col">
             <h3>Shop</h3>
@@ -44,9 +68,16 @@ $footer_cats = array_slice( $categories, 0, 5 );
         </div>
         <div class="footer-col footer-col--contact">
             <h3>Talk to us</h3>
-            <a class="footer-phone" href="tel:+917305090651">+91 73050 90651</a>
-            <a class="footer-phone" href="tel:+919150043873">+91 91500 43873</a>
-            <p>Sales &amp; WhatsApp<br>Mon&ndash;Sat, business hours</p>
+            <?php if ( '' !== $phone_primary ) : ?>
+                <a class="footer-phone" href="<?php echo esc_url( jsd_phone_href( $phone_primary ) ); ?>"><?php echo esc_html( $phone_primary ); ?></a>
+            <?php endif; ?>
+            <?php if ( '' !== $phone_secondary ) : ?>
+                <a class="footer-phone" href="<?php echo esc_url( jsd_phone_href( $phone_secondary ) ); ?>"><?php echo esc_html( $phone_secondary ); ?></a>
+            <?php endif; ?>
+            <?php if ( '' !== $contact_email ) : ?>
+                <a class="footer-phone" href="<?php echo esc_url( 'mailto:' . $contact_email ); ?>"><?php echo esc_html( $contact_email ); ?></a>
+            <?php endif; ?>
+            <p><?php echo nl2br( esc_html( jsd_get_option( 'footer_hours' ) ) ); ?></p>
             <div class="footer-pay">
                 <span>UPI</span><span>Cards</span><span>Net banking</span>
             </div>

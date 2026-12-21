@@ -2106,9 +2106,14 @@ a.pcard__cat:hover {
 
 .pcard__price-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 2px 8px;
+}
+
+.pcard__price {
+  min-width: 0;
 }
 
 .pcard__price {
@@ -5945,6 +5950,7 @@ a.pcard__cat:hover {
 .pdp-related .pcard__media,
 .product-grid--related .pcard__media {
   aspect-ratio: 4 / 3;
+  max-height: 240px;
 }
 
 .pdp-related .pcard__image-link img,
@@ -6113,6 +6119,61 @@ a.pcard__cat:hover {
   .product-grid--related .pcard__add {
     font-size: 0.65rem;
   }
+}
+
+.header-top__note {
+  color: rgba(255, 255, 255, 0.68);
+  font-weight: 500;
+}
+
+.footer-social {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 10px;
+}
+
+.footer-social a {
+  color: var(--cobalt);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.pcard__price del,
+.pdp-price del,
+.hero-product__price del {
+  margin-right: 5px;
+  color: var(--muted);
+  font-size: 0.72em;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.pcard__price ins,
+.pdp-price ins,
+.hero-product__price ins {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.price-unavailable {
+  color: var(--muted);
+  font-size: 0.88em;
+  font-weight: 700;
+}
+
+.pack-pill.is-unpriced,
+.pack-option.is-unpriced {
+  border-style: dashed;
+  opacity: 0.68;
+}
+
+.pdp-oos[hidden],
+.pdp-stock[hidden],
+.pdp-pack-reset[hidden] {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

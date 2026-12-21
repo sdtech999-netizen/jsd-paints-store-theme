@@ -1,12 +1,62 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 
-function jsd_get_option( $key, $default = '' ) {
+function jsd_store_setting_defaults() {
+    return array(
+        'announcement_text'          => 'Genuine JSD Paints - Made in Chennai - Pan-India shipping',
+        'announcement_note'          => '',
+        'whatsapp_number'            => '917305090651',
+        'phone_primary'              => '+91 73050 90651',
+        'phone_secondary'            => '+91 91500 43873',
+        'contact_email'              => '',
+        'contact_address'            => "Jaskan SD Technologies India Pvt Ltd\nNo. 28, Ponappan Street, Vyasarpadi, Chennai, Tamil Nadu 600039",
+        'footer_note'                => 'Shop genuine JSD Paints online - interior and exterior paints, primers, waterproofing and speciality coatings with pack sizes from 1L to 20L.',
+        'footer_hours'               => "Sales & WhatsApp\nMon-Sat, business hours",
+        'social_instagram'           => '',
+        'social_facebook'            => '',
+        'social_youtube'             => '',
+        'social_linkedin'            => '',
+        'hero_pill'                  => 'JSD Paints Online Store',
+        'hero_title'                 => 'Buy JSD Paints online. Pick your pack. We deliver.',
+        'hero_text'                  => 'Shop interior paints, exterior emulsions, primers and waterproofing with prices and pack sizes shown upfront. Check your PIN code and pay securely.',
+        'hero_cta_primary_label'     => 'Shop all paints',
+        'hero_cta_primary_url'       => '',
+        'hero_cta_secondary_label'   => 'Shop by category',
+        'hero_cta_secondary_url'     => '#categories',
+        'hero_image_id'              => 0,
+        'hero_image_alt'             => 'A freshly painted living room with sage green walls',
+        'hero_tag'                   => 'Interior & exterior paints',
+        'hero_product_id'            => 0,
+        'hero_product_badge'         => 'Bestseller',
+        'hero_tile_title'            => 'Starting a new paint job?',
+        'hero_tile_link_label'       => 'Shop primers',
+        'hero_tile_category_slug'    => 'primers',
+        'hero_tile_image_id'         => 0,
+        'hero_tile_image_alt'        => 'Exterior primer being applied to a house',
+        'home_categories_title'      => 'Find the right paint for the job',
+        'home_purpose_title'         => 'What are you painting?',
+        'home_featured_title'        => 'Popular JSD paints',
+        'home_featured_sub'          => 'Real prices and pack sizes on every card. Choose a pack and add to cart.',
+        'home_premium_title'         => 'Premium picks',
+        'home_premium_sub'           => 'Explore the premium JSD range for a distinct finish and product story.',
+        'delivery_title'             => 'Delivering across India',
+        'delivery_text'              => 'We accept addresses from all 36 states and union territories. Enter your PIN code to validate it now - courier serviceability is confirmed before dispatch.',
+        'delivery_note'              => 'Shipping charges are weight-based when configured and are shown at checkout. We do not promise delivery to a PIN code unless courier serviceability is confirmed.',
+        'pdp_delivery_note'          => 'Delivered across India. Courier serviceability and shipping charges are confirmed before dispatch.',
+        'faq_price_answer'           => 'Product prices are shown in Indian Rupees and are managed in WooCommerce. GST, freight, minimum order conditions and current availability are confirmed before your order is dispatched.',
+    );
+}
+
+function jsd_get_option( $key, $default = null ) {
     $settings = get_option( 'jsd_store_settings', array() );
-    if ( is_array( $settings ) && isset( $settings[ $key ] ) && '' !== $settings[ $key ] ) {
+    if ( is_array( $settings ) && array_key_exists( $key, $settings ) ) {
         return $settings[ $key ];
     }
-    return $default;
+    if ( null !== $default ) {
+        return $default;
+    }
+    $defaults = jsd_store_setting_defaults();
+    return isset( $defaults[ $key ] ) ? $defaults[ $key ] : '';
 }
 
 function jsd_media_ids() {
@@ -75,20 +125,108 @@ function jsd_product_meta( $product, $key, $default = '' ) {
     return $value;
 }
 
+function jsd_variation_has_price( $variation ) {
+    if ( ! $variation || ! is_object( $variation ) ) {
+        return false;
+    }
+    $price = $variation->get_price();
+    return null !== $price && '' !== $price;
+}
+
+function jsd_product_has_price( $product ) {
+    if ( ! $product || ! is_object( $product ) ) {
+        return false;
+    }
+    if ( $product->is_type( 'variable' ) ) {
+        $children = $product->get_children();
+        if ( $children ) {
+            foreach ( $children as $child_id ) {
+                $variation = wc_get_product( $child_id );
+                if ( $variation && jsd_variation_has_price( $variation ) ) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+    $price = $product->get_price();
+    return null !== $price && '' !== $price;
+}
+
 function jsd_is_price_on_request( $product ) {
     if ( ! $product ) {
         return false;
     }
-    if ( 'yes' === $product->get_meta( '_jsd_price_on_request', true ) ) {
-        return true;
+    return ! jsd_product_has_price( $product );
+}
+
+function jsd_product_price_html( $product ) {
+    if ( ! $product ) {
+        return '';
     }
-    return '' === $product->get_price() && 'variable' !== $product->get_type();
+    if ( ! jsd_product_has_price( $product ) ) {
+        return '<span class="price-unavailable">Price on request</span>';
+    }
+    $html = $product->get_price_html();
+    if ( ! $html ) {
+        return '<span class="price-unavailable">Price on request</span>';
+    }
+    return $html;
+}
+
+function jsd_price_html_to_text( $html ) {
+    if ( ! $html ) {
+        return '';
+    }
+    $html = preg_replace( '#<span class="screen-reader-text">.*?</span>#is', '', $html );
+    $html = preg_replace( '#<del[^>]*>.*?</del>#is', '', $html );
+    $text = html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES, 'UTF-8' );
+    return trim( preg_replace( '/\s+/u', ' ', $text ) );
+}
+
+function jsd_product_price_text( $product ) {
+    return jsd_price_html_to_text( jsd_product_price_html( $product ) );
+}
+
+function jsd_variation_price_html( $variation ) {
+    if ( ! $variation ) {
+        return '';
+    }
+    if ( ! jsd_variation_has_price( $variation ) ) {
+        return '<span class="price-unavailable">Price on request</span>';
+    }
+    $html = $variation->get_price_html();
+    return $html ? $html : '<span class="price-unavailable">Price on request</span>';
 }
 
 function jsd_pack_sizes( $product ) {
     if ( ! $product ) {
         return array();
     }
+
+    if ( $product->is_type( 'variable' ) ) {
+        $sizes = array();
+        foreach ( $product->get_children() as $child_id ) {
+            $variation = wc_get_product( $child_id );
+            if ( ! $variation ) {
+                continue;
+            }
+            foreach ( $variation->get_attributes() as $value ) {
+                if ( '' !== $value && null !== $value ) {
+                    $sizes[] = (string) $value;
+                    break;
+                }
+            }
+        }
+        $sizes = array_values( array_unique( array_filter( array_map( 'sanitize_text_field', $sizes ) ) ) );
+        if ( $sizes ) {
+            usort( $sizes, function ( $a, $b ) {
+                return jsd_pack_sort_key( $a ) <=> jsd_pack_sort_key( $b );
+            } );
+            return $sizes;
+        }
+    }
+
     $sizes = $product->get_meta( '_jsd_pack_sizes', true );
     if ( is_array( $sizes ) ) {
         return array_values( array_filter( array_map( 'sanitize_text_field', $sizes ) ) );
@@ -129,6 +267,23 @@ function jsd_whatsapp_link( $message = '' ) {
     return $url;
 }
 
+function jsd_phone_primary() {
+    return (string) jsd_get_option( 'phone_primary', '+91 73050 90651' );
+}
+
+function jsd_phone_secondary() {
+    return (string) jsd_get_option( 'phone_secondary', '+91 91500 43873' );
+}
+
+function jsd_phone_href( $phone ) {
+    $digits = preg_replace( '/[^0-9+]/', '', (string) $phone );
+    return $digits ? 'tel:' . $digits : '';
+}
+
+function jsd_contact_email() {
+    return (string) jsd_get_option( 'contact_email', '' );
+}
+
 function jsd_get_product_card( $product, $args = array() ) {
     if ( ! $product ) {
         return '';
@@ -142,28 +297,14 @@ function jsd_product_price_label( $product ) {
     if ( ! $product ) {
         return '';
     }
-    if ( jsd_is_price_on_request( $product ) ) {
-        return 'Price on request';
-    }
-    $html = $product->get_price_html();
-    return $html ? $html : 'Price on request';
+    return jsd_product_price_html( $product );
 }
 
 function jsd_price_from_text( $product ) {
     if ( ! $product ) {
         return '';
     }
-    if ( jsd_is_price_on_request( $product ) ) {
-        return 'Price on request';
-    }
-    if ( $product->is_type( 'variable' ) ) {
-        $min = $product->get_variation_price( 'min', true );
-        if ( '' !== $min && null !== $min ) {
-            return 'from ' . html_entity_decode( wp_strip_all_tags( wc_price( $min ) ), ENT_QUOTES, 'UTF-8' );
-        }
-    }
-    $price = $product->get_price();
-    return '' !== $price ? html_entity_decode( wp_strip_all_tags( wc_price( $price ) ), ENT_QUOTES, 'UTF-8' ) : 'Price on request';
+    return jsd_product_price_text( $product );
 }
 
 function jsd_category_order() {
@@ -231,17 +372,21 @@ function jsd_product_pack_options( $product ) {
                 $packs = jsd_pack_sizes( $product );
                 $pack  = $packs ? $packs[0] : '';
             }
-            $price           = $variation->get_price();
-            $variation_image = jsd_variation_image_data( $product, $variation, 'medium_large' );
+            $has_price        = jsd_variation_has_price( $variation );
+            $price_html       = jsd_variation_price_html( $variation );
+            $variation_image  = jsd_variation_image_data( $product, $variation, 'medium_large' );
             $options[] = array(
                 'id'           => $variation->get_id(),
                 'pack'         => $pack,
                 'attr_key'     => $attr_key,
-                'price'        => '' === $price ? 0.0 : (float) $price,
-                'price_text'   => '' === $price ? '' : html_entity_decode( wp_strip_all_tags( wc_price( (float) $price ) ), ENT_QUOTES, 'UTF-8' ),
-                'price_html'   => '' === $price ? '' : wc_price( (float) $price ),
+                'price'        => $has_price ? (float) $variation->get_price() : null,
+                'has_price'    => $has_price,
+                'price_text'   => jsd_price_html_to_text( $price_html ),
+                'price_html'   => $price_html,
+                'regular_price' => $variation->get_regular_price(),
+                'sale_price'   => $variation->get_sale_price(),
                 'in_stock'     => $variation->is_in_stock(),
-                'purchasable'  => $variation->is_purchasable(),
+                'purchasable'  => $has_price && $variation->is_purchasable(),
                 'attrs'        => $attrs,
                 'image_id'     => $variation_image['own_id'],
                 'image_url'    => $variation_image['url'],
@@ -251,26 +396,35 @@ function jsd_product_pack_options( $product ) {
         }
         usort( $options, function ( $a, $b ) {
             $sort = jsd_pack_sort_key( $a['pack'] ) <=> jsd_pack_sort_key( $b['pack'] );
-            return 0 !== $sort ? $sort : ( $a['price'] <=> $b['price'] );
+            if ( 0 !== $sort ) {
+                return $sort;
+            }
+            $ap = $a['has_price'] ? (float) $a['price'] : PHP_FLOAT_MAX;
+            $bp = $b['has_price'] ? (float) $b['price'] : PHP_FLOAT_MAX;
+            return $ap <=> $bp;
         } );
     } elseif ( $product->is_type( 'simple' ) ) {
-        $packs = jsd_pack_sizes( $product );
-        $pack  = $packs ? $packs[0] : '';
-        $price = $product->get_price();
+        $packs     = jsd_pack_sizes( $product );
+        $pack      = $packs ? $packs[0] : '';
+        $has_price = jsd_product_has_price( $product );
+        $price_html = jsd_product_price_html( $product );
         $options[] = array(
-            'id'           => $product->get_id(),
-            'pack'         => $pack,
-            'attr_key'     => 'pack-size',
-            'price'        => '' === $price ? 0.0 : (float) $price,
-            'price_text'   => '' === $price ? '' : html_entity_decode( wp_strip_all_tags( wc_price( (float) $price ) ), ENT_QUOTES, 'UTF-8' ),
-            'price_html'   => '' === $price ? '' : wc_price( (float) $price ),
-            'in_stock'     => $product->is_in_stock(),
-            'purchasable'  => $product->is_purchasable(),
-            'attrs'        => array(),
-            'image_id'     => 0,
-            'image_url'    => '',
-            'image_srcset' => '',
-            'image_fit'    => 'contain',
+            'id'            => $product->get_id(),
+            'pack'          => $pack,
+            'attr_key'      => 'pack-size',
+            'price'         => $has_price ? (float) $product->get_price() : null,
+            'has_price'     => $has_price,
+            'price_text'    => jsd_price_html_to_text( $price_html ),
+            'price_html'    => $price_html,
+            'regular_price' => $product->get_regular_price(),
+            'sale_price'    => $product->get_sale_price(),
+            'in_stock'      => $product->is_in_stock(),
+            'purchasable'   => $has_price && $product->is_purchasable(),
+            'attrs'         => array(),
+            'image_id'      => 0,
+            'image_url'     => '',
+            'image_srcset'  => '',
+            'image_fit'     => 'contain',
         );
     }
 
@@ -433,7 +587,7 @@ function jsd_product_short_benefit( $product, $words = 13 ) {
     if ( ! $text ) {
         $text = $product->get_description();
     }
-    return wp_trim_words( wp_strip_all_tags( $text ), $words, 'â€¦' );
+    return wp_trim_words( wp_strip_all_tags( $text ), $words, '...' );
 }
 
 function jsd_product_rating_html( $product ) {
@@ -448,7 +602,7 @@ function jsd_product_rating_html( $product ) {
     $full = (int) round( $avg );
     $full = max( 0, min( 5, $full ) );
     return '<span class="rating" aria-label="' . esc_attr( sprintf( '%.1f out of 5 based on %d reviews', $avg, $count ) ) . '">'
-        . '<span class="rating__stars" aria-hidden="true">' . str_repeat( 'â˜…', $full ) . str_repeat( 'â˜†', 5 - $full ) . '</span>'
+        . '<span class="rating__stars" aria-hidden="true">' . str_repeat( '&#9733;', $full ) . str_repeat( '&#9734;', 5 - $full ) . '</span>'
         . '<span class="rating__count">' . esc_html( $count ) . ' review' . ( 1 === $count ? '' : 's' ) . '</span>'
         . '</span>';
 }

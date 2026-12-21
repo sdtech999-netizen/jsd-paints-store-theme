@@ -46,6 +46,13 @@ function jsd_seo_image() {
             }
         }
     }
+    $hero_image_id = absint( jsd_get_option( 'hero_image_id', 0 ) );
+    if ( $hero_image_id ) {
+        $hero_image = wp_get_attachment_image_url( $hero_image_id, 'full' );
+        if ( $hero_image ) {
+            return $hero_image;
+        }
+    }
     return jsd_media_url( 'interior-sage.jpg', 'full' );
 }
 
@@ -108,7 +115,8 @@ add_action( 'wp_head', function () {
             array( '@type' => 'PropertyValue', 'name' => 'Finish', 'value' => $product->get_meta( '_jsd_finish', true ) ?: 'Refer to pack label' ),
         ),
     );
-    if ( ! jsd_is_price_on_request( $product ) && '' !== $product->get_price() ) {
+    if ( jsd_product_has_price( $product ) ) {
+        $availability = $product->is_in_stock() ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock';
         if ( $product->is_type( 'variable' ) ) {
             $low  = $product->get_variation_price( 'min', true );
             $high = $product->get_variation_price( 'max', true );
@@ -119,15 +127,15 @@ add_action( 'wp_head', function () {
                 'lowPrice'      => $low,
                 'highPrice'     => $high,
                 'offerCount'    => max( 1, count( $product->get_children() ) ),
-                'availability'  => 'https://schema.org/InStock',
+                'availability'  => $availability,
             );
         } else {
             $data['offers'] = array(
                 '@type'         => 'Offer',
                 'url'           => get_permalink( $product->get_id() ),
                 'priceCurrency' => get_woocommerce_currency(),
-                'price'         => $product->get_price(),
-                'availability'  => 'https://schema.org/InStock',
+                'price'         => wc_get_price_to_display( $product ),
+                'availability'  => $availability,
             );
         }
     }
@@ -154,7 +162,10 @@ add_action( 'wp_head', function () {
     if ( ! is_front_page() ) {
         return;
     }
-    $phone = '+91-73050-90651';
+    $phone = jsd_phone_primary();
+    $address_lines = array_values( array_filter( array_map( 'trim', explode( "\n", (string) jsd_get_option( 'contact_address' ) ) ) ) );
+    $legal_name = $address_lines ? $address_lines[0] : 'JSD Paints';
+    $street_address = count( $address_lines ) > 1 ? implode( ', ', array_slice( $address_lines, 1 ) ) : '';
     $data = array(
         '@context' => 'https://schema.org',
         '@graph'   => array(
@@ -162,16 +173,13 @@ add_action( 'wp_head', function () {
                 '@type'      => 'Organization',
                 '@id'        => home_url( '/#organization' ),
                 'name'       => 'JSD Paints',
-                'legalName'  => 'Jaskan SD Technologies India Pvt Ltd',
+                'legalName'  => $legal_name,
                 'url'        => home_url( '/' ),
                 'logo'       => jsd_media_url( 'jsd-logo.webp', 'full' ),
                 'telephone'  => $phone,
                 'address'    => array(
                     '@type'           => 'PostalAddress',
-                    'streetAddress'   => 'No. 28, Ponappan Street, Vyasarpadi',
-                    'addressLocality' => 'Chennai',
-                    'addressRegion'   => 'Tamil Nadu',
-                    'postalCode'      => '600039',
+                    'streetAddress'   => $street_address,
                     'addressCountry'  => 'IN',
                 ),
             ),
