@@ -22,8 +22,10 @@ function jsd_cart_item_thumbnail( $cart_item, $size = 'woocommerce_thumbnail' ) 
     }
     $parent_id      = $product->get_parent_id();
     $parent_product = $parent_id ? wc_get_product( $parent_id ) : $product;
-    $pack_id        = $parent_product ? absint( $parent_product->get_meta( '_jsd_pack_image_id', true ) ) : 0;
-    $image_id       = $pack_id ? $pack_id : ( $product->get_image_id() ? $product->get_image_id() : ( $parent_product ? $parent_product->get_image_id() : 0 ) );
+    $image_id       = absint( $product->get_image_id() );
+    if ( ! $image_id && $parent_product ) {
+        $image_id = absint( $parent_product->get_image_id() );
+    }
     if ( ! $image_id ) {
         return '<span class="mini-cart__noimg">JSD</span>';
     }
@@ -211,8 +213,7 @@ function jsd_ajax_search_suggest() {
         if ( ! $product || 'publish' !== get_post_status( $id ) ) {
             continue;
         }
-        $pack_id  = absint( $product->get_meta( '_jsd_pack_image_id', true ) );
-        $image_id = $pack_id ? $pack_id : $product->get_image_id();
+        $image_id = absint( $product->get_image_id() );
         $results[] = array(
             'name'  => $product->get_name(),
             'price' => jsd_price_from_text( $product ),

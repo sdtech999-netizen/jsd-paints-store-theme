@@ -338,6 +338,72 @@
     stockEl.classList.toggle("is-out", !inStock);
   }
 
+  function setMediaFit(media, fit) {
+    if (!media) return;
+    media.classList.remove("pcard__media--contain", "pcard__media--cover");
+    media.classList.add("pcard__media--" + (fit === "cover" ? "cover" : "contain"));
+  }
+
+  function createCardImage(card) {
+    var img = document.createElement("img");
+    var title = card.querySelector(".pcard__title");
+    img.alt = title ? title.textContent.trim() : "";
+    img.loading = "lazy";
+    img.decoding = "async";
+    img.sizes = "(max-width: 480px) 50vw, (max-width: 960px) 33vw, 320px";
+    return img;
+  }
+
+  function updateCardMedia(button) {
+    var card = button.closest(".pcard");
+    if (!card) return;
+    var media = card.querySelector("[data-card-media]");
+    var link = card.querySelector(".pcard__image-link");
+    if (!media || !link) return;
+    var img = link.querySelector("img");
+    var placeholder = link.querySelector(".product-placeholder");
+    var defaultSrc = media.getAttribute("data-default-src") || "";
+    var defaultSrcset = media.getAttribute("data-default-srcset") || "";
+    var defaultFit = media.getAttribute("data-default-fit") || "contain";
+    var src = button.dataset.variationImage || "";
+    var srcset = button.dataset.variationSrcset || "";
+    var fit = button.dataset.variationFit || defaultFit;
+
+    if (src) {
+      if (!img) {
+        img = createCardImage(card);
+        link.appendChild(img);
+      }
+      img.src = src;
+      if (srcset) {
+        img.setAttribute("srcset", srcset);
+      } else {
+        img.removeAttribute("srcset");
+      }
+      if (placeholder) placeholder.hidden = true;
+      setMediaFit(media, fit);
+      return;
+    }
+
+    if (defaultSrc) {
+      if (!img) {
+        img = createCardImage(card);
+        link.appendChild(img);
+      }
+      img.src = defaultSrc;
+      if (defaultSrcset) {
+        img.setAttribute("srcset", defaultSrcset);
+      } else {
+        img.removeAttribute("srcset");
+      }
+      if (placeholder) placeholder.hidden = true;
+    } else {
+      if (img) img.remove();
+      if (placeholder) placeholder.hidden = false;
+    }
+    setMediaFit(media, defaultFit);
+  }
+
   function applyCardPack(button) {
     var form = button.closest("[data-card-form]");
     if (!form) return;
@@ -357,6 +423,65 @@
       if (label) label.textContent = inStock ? "Add to Cart" : "Out of stock";
     }
     updateHiddenVariation(form, button);
+    updateCardMedia(button);
+  }
+
+  function getPdpGallery(button) {
+    var root = button.closest(".jsd-single-product, #product") || document;
+    return root.querySelector("[data-gallery]") || document.querySelector("[data-gallery]");
+  }
+
+  function restorePdpMainImage(gallery) {
+    if (!gallery) return;
+    var varSlide = gallery.querySelector("[data-gallery-variation-slide]");
+    if (varSlide) {
+      varSlide.classList.remove("is-active");
+      var vImg = varSlide.querySelector("[data-variation-image]");
+      if (vImg) {
+        vImg.removeAttribute("src");
+        vImg.removeAttribute("srcset");
+      }
+    }
+    var slides = $$("[data-gallery-slide]", gallery);
+    var thumbs = $$("[data-gallery-thumb]", gallery);
+    slides.forEach(function (slide) {
+      slide.classList.toggle("is-active", slide.getAttribute("data-gallery-slide") === "0");
+    });
+    thumbs.forEach(function (thumb, index) {
+      thumb.classList.toggle("is-active", index === 0);
+    });
+  }
+
+  function showPdpVariationImage(button) {
+    var gallery = getPdpGallery(button);
+    if (!gallery) return;
+    var varSlide = gallery.querySelector("[data-gallery-variation-slide]");
+    if (!varSlide) return;
+    var vImg = varSlide.querySelector("[data-variation-image]");
+    var src = button.dataset.variationImage || "";
+    var mainId = gallery.getAttribute("data-gallery-main-id") || "";
+    var imageId = button.dataset.variationImageId || "";
+    if (!src || (imageId && mainId && imageId === mainId)) {
+      restorePdpMainImage(gallery);
+      return;
+    }
+    if (vImg) {
+      var title = gallery.parentElement ? gallery.parentElement.querySelector(".pdp-title") : null;
+      vImg.src = src;
+      if (button.dataset.variationSrcset) {
+        vImg.setAttribute("srcset", button.dataset.variationSrcset);
+      } else {
+        vImg.removeAttribute("srcset");
+      }
+      vImg.sizes = "(max-width: 960px) 100vw, 620px";
+      vImg.alt = title ? title.textContent.trim() : "";
+    }
+    var fit = button.dataset.variationFit === "cover" ? "cover" : "contain";
+    varSlide.classList.remove("pdp-gallery__slide--contain", "pdp-gallery__slide--cover");
+    varSlide.classList.add("pdp-gallery__slide--" + fit);
+    $$("[data-gallery-slide]", gallery).forEach(function (slide) { slide.classList.remove("is-active"); });
+    $$("[data-gallery-thumb]", gallery).forEach(function (thumb) { thumb.classList.remove("is-active"); });
+    varSlide.classList.add("is-active");
   }
 
   function applyPdpPack(button) {
@@ -382,14 +507,67 @@
     if (buyBtn) buyBtn.disabled = !inStock;
     var oos = form.querySelector("[data-pdp-oos]");
     if (oos) oos.hidden = inStock;
+    var resetBtn = scope.querySelector("[data-pdp-pack-reset]");
+    if (resetBtn) resetBtn.hidden = false;
     updateHiddenVariation(form, button);
+    showPdpVariationImage(button);
   }
+
+  function resetPdpSelection(form) {
+    var scope = form.closest(".pdp-summary") || document;
+    $$("[data-pdp-pack]", scope).forEach(function (btn) {
+      btn.classList.remove("is-active");
+      btn.setAttribute("aria-pressed", "false");
+    });
+    var variationInput = form.querySelector("[data-variation-input]");
+    if (variationInput) variationInput.value = "";
+    $$("[data-attr-input]", form).forEach(function (el) { el.remove(); });
+    var addBtn = form.querySelector("[data-pdp-add]");
+    var buyBtn = form.querySelector("[data-pdp-buy]");
+    if (addBtn) {
+      addBtn.disabled = true;
+      var label = addBtn.querySelector("[data-add-label]");
+      if (label) label.textContent = "Select a pack";
+    }
+    if (buyBtn) buyBtn.disabled = true;
+    var priceEl = scope.querySelector("[data-pdp-price]");
+    if (priceEl) priceEl.textContent = "Select a pack";
+    var stockEl = scope.querySelector("[data-pdp-stock]");
+    if (stockEl) {
+      stockEl.textContent = "";
+      stockEl.classList.remove("is-instock", "is-out");
+    }
+    var oos = form.querySelector("[data-pdp-oos]");
+    if (oos) oos.hidden = true;
+    var resetBtn = scope.querySelector("[data-pdp-pack-reset]");
+    if (resetBtn) resetBtn.hidden = true;
+    var root = form.closest(".jsd-single-product, #product") || document;
+    restorePdpMainImage(root.querySelector("[data-gallery]") || document.querySelector("[data-gallery]"));
+  }
+
+  $$("[data-pdp-form]").forEach(function (form) {
+    var scope = form.closest(".pdp-summary") || document;
+    var active = scope.querySelector("[data-pdp-pack].is-active");
+    if (active) applyPdpPack(active);
+    form.addEventListener("reset", function (event) {
+      event.preventDefault();
+      resetPdpSelection(form);
+    });
+  });
 
   document.addEventListener("click", function (event) {
     var cardBtn = event.target.closest("[data-pack-btn]");
     if (cardBtn) {
       event.preventDefault();
       applyCardPack(cardBtn);
+      return;
+    }
+    var resetBtn = event.target.closest("[data-pdp-pack-reset]");
+    if (resetBtn) {
+      event.preventDefault();
+      var pdpScope = resetBtn.closest(".pdp-summary") || document;
+      var form = pdpScope.querySelector("[data-pdp-form]");
+      if (form) resetPdpSelection(form);
       return;
     }
     var pdpBtn = event.target.closest("[data-pdp-pack]");
@@ -476,6 +654,14 @@
     if (button && button.disabled) {
       if (event) event.preventDefault();
       return true;
+    }
+    if (form.dataset.variable === "1") {
+      var selectedVariation = form.querySelector("[data-variation-input]");
+      if (!selectedVariation || !selectedVariation.value) {
+        if (event) event.preventDefault();
+        showToast("Please select a pack size.", "error");
+        return true;
+      }
     }
     if (!front.wcAjaxUrl || !window.fetch || !window.FormData) return false;
 
@@ -564,10 +750,12 @@
   $$("[data-gallery]").forEach(function (gallery) {
     var slides = $$("[data-gallery-slide]", gallery);
     var thumbs = $$("[data-gallery-thumb]", gallery);
+    var varSlide = gallery.querySelector("[data-gallery-variation-slide]");
     if (slides.length < 2) return;
     thumbs.forEach(function (thumb) {
       thumb.addEventListener("click", function () {
         var index = thumb.dataset.galleryThumb;
+        if (varSlide) varSlide.classList.remove("is-active");
         slides.forEach(function (slide) {
           slide.classList.toggle("is-active", slide.dataset.gallerySlide === index);
         });

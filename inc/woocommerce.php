@@ -5,7 +5,47 @@ add_action( 'after_setup_theme', function () {
     remove_action( 'woocommerce_sidebar', 'woocommerce_get_sidebar', 10 );
     remove_action( 'woocommerce_after_single_product_summary', 'woocommerce_output_product_data_tabs', 10 );
     remove_action( 'woocommerce_after_single_product_summary', 'woocommerce_upsell_display', 15 );
+    remove_action( 'woocommerce_after_single_product_summary', 'woocommerce_output_related_products', 20 );
 }, 20 );
+
+function jsd_purge_product_caches( $post_id ) {
+    $post_id = absint( $post_id );
+    if ( ! $post_id ) {
+        return;
+    }
+    $post_type = get_post_type( $post_id );
+    if ( ! in_array( $post_type, array( 'product', 'product_variation' ), true ) ) {
+        return;
+    }
+
+    clean_post_cache( $post_id );
+    if ( 'product_variation' === $post_type ) {
+        $parent_id = wp_get_post_parent_id( $post_id );
+        if ( $parent_id ) {
+            clean_post_cache( $parent_id );
+        }
+    }
+    if ( function_exists( 'wc_delete_product_transients' ) ) {
+        wc_delete_product_transients( $post_id );
+    }
+
+    if ( function_exists( 'rocket_clean_post' ) ) {
+        rocket_clean_post( $post_id );
+    }
+    if ( function_exists( 'w3tc_flush_post' ) ) {
+        w3tc_flush_post( $post_id );
+    }
+    do_action( 'litespeed_purge_post', $post_id );
+    do_action( 'litespeed_purge_url', home_url( '/' ) );
+    if ( function_exists( 'wc_get_page_id' ) ) {
+        $shop_page_id = absint( wc_get_page_id( 'shop' ) );
+        if ( $shop_page_id ) {
+            do_action( 'litespeed_purge_post', $shop_page_id );
+        }
+    }
+}
+add_action( 'save_post_product', 'jsd_purge_product_caches', 20, 1 );
+add_action( 'save_post_product_variation', 'jsd_purge_product_caches', 20, 1 );
 
 add_filter( 'woocommerce_get_availability_text', function ( $text, $product ) {
     if ( $product && ! $product->is_in_stock() ) {
@@ -325,7 +365,7 @@ function jsd_render_product_meta_box( $post ) {
         'benefits'    => array( 'Benefits (one per line)', $benefits, 'textarea' ),
         'suitability' => array( 'Suitability', (string) $product->get_meta( '_jsd_suitability', true ), 'text' ),
         'finish'      => array( 'Finish', (string) $product->get_meta( '_jsd_finish', true ), 'text' ),
-        'pack_image_id' => array( 'Authentic pack image attachment ID (secondary overlay)', (string) $product->get_meta( '_jsd_pack_image_id', true ), 'text' ),
+        'pack_image_id' => array( 'Optional JSD pack overlay image (attachment ID, secondary overlay only)', (string) $product->get_meta( '_jsd_pack_image_id', true ), 'text' ),
         'stock_note'  => array( 'Stock / availability note', (string) $product->get_meta( '_jsd_stock_note', true ), 'text' ),
         'warranty'    => array( 'Warranty wording', (string) $product->get_meta( '_jsd_warranty', true ), 'text' ),
         'price_note'  => array( 'Price note', (string) $product->get_meta( '_jsd_price_note', true ), 'text' ),
@@ -352,6 +392,7 @@ function jsd_render_product_meta_box( $post ) {
                 <?php endif; ?>
             </p>
         <?php endforeach; ?>
+        <p class="description">The WooCommerce <strong>Product Image</strong> (featured image) is the primary image on product cards, shop, category, search, related products and the product page. The optional JSD pack overlay is only shown as a secondary pack-shot overlay when it is not already in the product gallery and never replaces the Product Image. The product gallery stays independent and can be added to, removed from or reordered normally.</p>
         <p class="description">Stock status shown on the storefront is a placeholder until the business owner confirms physical stock. Fill verified shipping weight and dimensions in the WooCommerce Shipping tab for weight-based rates.</p>
     </div>
     <?php

@@ -4,6 +4,7 @@ $product = isset( $args['product'] ) ? $args['product'] : null;
 if ( ! $product ) {
     return;
 }
+$card_args = isset( $args['card_args'] ) && is_array( $args['card_args'] ) ? $args['card_args'] : array();
 
 $permalink   = get_permalink( $product->get_id() );
 $on_request  = jsd_is_price_on_request( $product );
@@ -21,7 +22,7 @@ if ( $requested_pack && in_array( $requested_pack, array( '1L', '4L', '10L', '20
     }
 }
 $packs       = jsd_pack_sizes( $product );
-$image       = jsd_product_image_data( $product, 'medium_large' );
+$image       = jsd_product_image_data( $product, 'medium_large', $card_args );
 $terms       = get_the_terms( $product->get_id(), 'product_cat' );
 $term        = ( $terms && ! is_wp_error( $terms ) ) ? $terms[0] : null;
 $category_name = $term ? $term->name : '';
@@ -38,7 +39,11 @@ $price_text  = $on_request ? 'Price on request' : ( $default && $default['price_
 $wa_message  = 'Hello JSD Paints, I would like to enquire about ' . $product->get_name() . '. Please share current pricing and availability.';
 ?>
 <article <?php wc_product_class( 'pcard', $product ); ?>>
-    <div class="pcard__media<?php echo $image['is_pack'] ? ' is-pack' : ''; ?>">
+    <div class="pcard__media pcard__media--<?php echo esc_attr( $image['fit'] ); ?>"
+        data-card-media
+        data-default-src="<?php echo esc_url( $image['url'] ); ?>"
+        data-default-srcset="<?php echo esc_attr( $image['srcset'] ); ?>"
+        data-default-fit="<?php echo esc_attr( $image['fit'] ); ?>">
         <a href="<?php echo esc_url( $permalink ); ?>" class="pcard__image-link" aria-label="View <?php echo esc_attr( $product->get_name() ); ?>">
             <?php echo $image['html']; ?>
         </a>
@@ -73,6 +78,10 @@ $wa_message  = 'Hello JSD Paints, I would like to enquire about ' . $product->ge
                                 data-in-stock="<?php echo ! empty( $option['in_stock'] ) ? '1' : '0'; ?>"
                                 data-attr-key="<?php echo esc_attr( $option['attr_key'] ); ?>"
                                 data-attr-value="<?php echo esc_attr( $option['pack'] ); ?>"
+                                data-variation-image="<?php echo esc_url( $option['image_url'] ); ?>"
+                                data-variation-srcset="<?php echo esc_attr( $option['image_srcset'] ); ?>"
+                                data-variation-fit="<?php echo esc_attr( $option['image_fit'] ); ?>"
+                                data-variation-image-id="<?php echo esc_attr( $option['image_id'] ); ?>"
                                 aria-pressed="<?php echo $default_index === $index ? 'true' : 'false'; ?>">
                                 <?php echo esc_html( $option['pack'] ); ?>
                             </button>
@@ -117,5 +126,6 @@ $wa_message  = 'Hello JSD Paints, I would like to enquire about ' . $product->ge
                 Enquire on WhatsApp
             </a>
         <?php endif; ?>
+        <a class="pcard__view" href="<?php echo esc_url( $permalink ); ?>">View product <span aria-hidden="true">&#8594;</span></a>
     </div>
 </article>

@@ -1152,10 +1152,17 @@ textarea:focus-visible {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  padding: 4px;
 }
 
-.hero-product__img:not(.is-pack) img {
+.hero-product__img--cover img {
   object-fit: cover;
+  padding: 0;
+}
+
+.hero-product__img .product-placeholder {
+  border-radius: 9px;
+  font-size: 0.68rem;
 }
 
 .hero-product__body {
@@ -1894,12 +1901,53 @@ textarea:focus-visible {
 .pcard__image-link img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  padding: 12px;
+  transition: transform 0.25s ease;
 }
 
+.pcard__media--contain .pcard__image-link img,
 .pcard__media.is-pack .pcard__image-link img {
   object-fit: contain;
   padding: 12px;
+}
+
+.pcard__media--cover .pcard__image-link img {
+  object-fit: cover;
+  padding: 0;
+}
+
+.pcard:hover .pcard__image-link img {
+  transform: scale(1.035);
+}
+
+.product-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  background: linear-gradient(145deg, #f7f9fb, #eef3f8);
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+
+.product-placeholder svg {
+  width: 32px;
+  height: 32px;
+  fill: none;
+  stroke: var(--cobalt);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.65;
 }
 
 .pcard__badge {
@@ -2127,6 +2175,32 @@ a.pcard__cat:hover {
   border-color: var(--cobalt);
   color: var(--cobalt);
   background: var(--cobalt-soft);
+}
+
+.pcard__view {
+  align-self: center;
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.pcard__view span {
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+
+.pcard__view:hover,
+.pcard__view:focus-visible {
+  color: var(--cobalt);
+}
+
+.pcard__view:hover span,
+.pcard__view:focus-visible span {
+  transform: translateX(2px);
 }
 
 /* --------------------------------------------------------------------------
@@ -2605,14 +2679,54 @@ a.pcard__cat:hover {
   object-fit: contain;
 }
 
-.pdp-gallery__slide:not(.is-pack) {
+.pdp-gallery__slide--contain {
+  padding: 22px;
+}
+
+.pdp-gallery__slide--contain img {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.pdp-gallery__slide--cover {
   padding: 0;
 }
 
-.pdp-gallery__slide:not(.is-pack) img {
+.pdp-gallery__slide--cover img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.pdp-gallery__slide--variation img {
+  transition: opacity 0.18s ease;
+}
+
+.pdp-gallery__pack-overlay {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 70px;
+  height: 70px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: var(--shadow-sm);
+  pointer-events: none;
+}
+
+.pdp-gallery__pack-overlay img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .pdp-gallery__thumbs {
@@ -2717,6 +2831,41 @@ a.pcard__cat:hover {
 
 .pdp-pack-block {
   margin-bottom: 14px;
+}
+
+.pdp-pack-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 7px;
+}
+
+.pdp-pack-head .pdp-label {
+  margin-bottom: 0;
+}
+
+.pdp-pack-reset {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--cobalt);
+  font-family: var(--font-body);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.pdp-pack-reset[hidden] {
+  display: none;
+}
+
+.pdp-pack-reset:hover,
+.pdp-pack-reset:focus-visible {
+  color: var(--cobalt-dark);
 }
 
 .pdp-packs {
@@ -3023,7 +3172,9 @@ a.pcard__cat:hover {
 }
 
 .pdp-related {
-  margin-bottom: 40px;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto 40px;
 }
 
 .pdp-reviews {
@@ -5773,9 +5924,212 @@ a.pcard__cat:hover {
   }
 }
 
+/* --------------------------------------------------------------------------
+   Related products compact grid
+   -------------------------------------------------------------------------- */
+.pdp-related .product-grid,
+.product-grid--related {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+  width: 100%;
+  max-width: 1280px;
+  margin-inline: auto;
+  align-items: stretch;
+}
+
+.pdp-related .pcard,
+.product-grid--related .pcard {
+  min-width: 0;
+}
+
+.pdp-related .pcard__media,
+.product-grid--related .pcard__media {
+  aspect-ratio: 4 / 3;
+}
+
+.pdp-related .pcard__image-link img,
+.product-grid--related .pcard__image-link img {
+  padding: 10px;
+}
+
+.pdp-related .pcard__media--cover .pcard__image-link img,
+.product-grid--related .pcard__media--cover .pcard__image-link img {
+  padding: 0;
+}
+
+.pdp-related .pcard__body,
+.product-grid--related .pcard__body {
+  padding: 12px 14px 13px;
+}
+
+.pdp-related .pcard__title,
+.product-grid--related .pcard__title {
+  font-size: 0.88rem;
+}
+
+.pdp-related .pcard__benefit,
+.product-grid--related .pcard__benefit {
+  font-size: 0.72rem;
+}
+
+.pdp-related .pcard__add,
+.product-grid--related .pcard__add {
+  min-height: 38px;
+  font-size: 0.75rem;
+}
+
+@media (max-width: 1180px) {
+  .pdp-related .product-grid,
+  .product-grid--related {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+@media (max-width: 768px) {
+  .pdp-related .product-grid,
+  .product-grid--related {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .pdp-related .pcard__body,
+  .product-grid--related .pcard__body {
+    padding: 10px 11px 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .pdp-related {
+    margin-bottom: 30px;
+  }
+
+  .pdp-gallery__pack-overlay {
+    right: 8px;
+    bottom: 8px;
+    width: 54px;
+    height: 54px;
+    border-radius: 9px;
+  }
+
+  .pdp-related .product-grid,
+  .product-grid--related {
+    gap: 9px;
+  }
+
+  .pdp-related .pcard__image-link img,
+  .product-grid--related .pcard__image-link img {
+    padding: 6px;
+  }
+
+  .pdp-related .pcard__media--cover .pcard__image-link img,
+  .product-grid--related .pcard__media--cover .pcard__image-link img {
+    padding: 0;
+  }
+
+  .pdp-related .pcard__body,
+  .product-grid--related .pcard__body {
+    gap: 4px;
+    padding: 9px 9px 11px;
+  }
+
+  .pdp-related .pcard__badge,
+  .product-grid--related .pcard__badge {
+    top: 6px;
+    left: 6px;
+    padding: 3px 6px;
+    font-size: 0.52rem;
+  }
+
+  .pdp-related .pcard__title,
+  .product-grid--related .pcard__title {
+    min-height: 2.56em;
+    font-size: 0.8rem;
+  }
+
+  .pdp-related .pcard__benefit,
+  .product-grid--related .pcard__benefit {
+    display: none;
+  }
+
+  .pdp-related .pcard__cat,
+  .product-grid--related .pcard__cat {
+    font-size: 0.56rem;
+  }
+
+  .pdp-related .pcard__price,
+  .product-grid--related .pcard__price {
+    font-size: 0.9rem;
+  }
+
+  .pdp-related .pcard__stock,
+  .product-grid--related .pcard__stock {
+    font-size: 0.58rem;
+  }
+
+  .pdp-related .pcard__packs,
+  .product-grid--related .pcard__packs {
+    gap: 4px;
+  }
+
+  .pdp-related .pack-pill,
+  .product-grid--related .pack-pill {
+    min-width: 30px;
+    min-height: 27px;
+    padding: 0 6px;
+    font-size: 0.63rem;
+  }
+
+  .pdp-related .pcard__add,
+  .product-grid--related .pcard__add {
+    min-height: 36px;
+    padding: 0 6px;
+    font-size: 0.7rem;
+  }
+
+  .pdp-related .pcard__view,
+  .product-grid--related .pcard__view {
+    font-size: 0.62rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .pdp-related .product-grid,
+  .product-grid--related {
+    gap: 7px;
+  }
+
+  .pdp-related .pcard__body,
+  .product-grid--related .pcard__body {
+    padding: 8px 8px 10px;
+  }
+
+  .pdp-related .pcard__title,
+  .product-grid--related .pcard__title {
+    font-size: 0.76rem;
+  }
+
+  .pdp-related .pcard__add,
+  .product-grid--related .pcard__add {
+    font-size: 0.65rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .pcard:hover {
+    transform: none;
+  }
+
+  .pcard:hover .pcard__image-link img {
+    transform: none;
+  }
+
+  .pcard__view span {
+    transition: none;
   }
 
   *,

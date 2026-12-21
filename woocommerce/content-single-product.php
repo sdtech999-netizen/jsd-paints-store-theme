@@ -56,23 +56,31 @@ if ( ! $on_request && '' === $price_text && '' !== $product->get_price() ) {
 }
 $wa_message = 'Hello JSD Paints, I would like to enquire about ' . $product->get_name() . '.' . ( $packs ? ' Available packs: ' . implode( ', ', $packs ) . '.' : '' ) . ' Please share current pricing and availability.';
 
+$main_image_id = absint( $product->get_image_id() );
 $gallery_items = array();
-if ( $pack_image_id ) {
-    $gallery_items[] = array( 'id' => $pack_image_id, 'is_pack' => true, 'alt' => $product->get_name() . ' – authentic JSD pack' );
+if ( $main_image_id ) {
+    $gallery_items[] = array(
+        'id'   => $main_image_id,
+        'type' => 'main',
+        'fit'  => jsd_attachment_fit( $main_image_id, $product ),
+        'alt'  => $product->get_name(),
+    );
 }
-$main_image_id = $product->get_image_id();
-if ( $main_image_id && $main_image_id !== $pack_image_id ) {
-    $gallery_items[] = array( 'id' => $main_image_id, 'is_pack' => false, 'alt' => $product->get_name() );
-}
+$seen_image_ids = $main_image_id ? array( $main_image_id ) : array();
 foreach ( $product->get_gallery_image_ids() as $gid ) {
-    if ( ! $gid || $gid === $pack_image_id || $gid === $main_image_id ) {
+    $gid = absint( $gid );
+    if ( ! $gid || in_array( $gid, $seen_image_ids, true ) ) {
         continue;
     }
-    $gallery_items[] = array( 'id' => $gid, 'is_pack' => false, 'alt' => $product->get_name() );
+    $seen_image_ids[] = $gid;
+    $gallery_items[] = array(
+        'id'   => $gid,
+        'type' => 'gallery',
+        'fit'  => jsd_attachment_fit( $gid, $product ),
+        'alt'  => $product->get_name(),
+    );
 }
-if ( ! $gallery_items && $main_image_id ) {
-    $gallery_items[] = array( 'id' => $main_image_id, 'is_pack' => false, 'alt' => $product->get_name() );
-}
+$pack_overlay_id = ( $pack_image_id && $pack_image_id !== $main_image_id && ! in_array( $pack_image_id, $seen_image_ids, true ) ) ? $pack_image_id : 0;
 
 $related_ids = function_exists( 'wc_get_related_products' ) ? wc_get_related_products( $product_id, 4 ) : array();
 $related_products = array();
@@ -95,30 +103,43 @@ foreach ( $related_ids as $rid ) {
         </nav>
 
         <div class="pdp-layout">
-            <div class="pdp-gallery" data-gallery>
+            <div class="pdp-gallery" data-gallery data-gallery-main-id="<?php echo esc_attr( $main_image_id ); ?>">
                 <div class="pdp-gallery__main">
                     <?php if ( $gallery_items ) : ?>
-                        <?php foreach ( $gallery_items as $index => $item ) : ?>
-                            <div class="pdp-gallery__slide<?php echo 0 === $index ? ' is-active' : ''; ?><?php echo $item['is_pack'] ? ' is-pack' : ''; ?>" data-gallery-slide="<?php echo esc_attr( $index ); ?>">
-                                <?php
-                                echo wp_get_attachment_image( $item['id'], 'large', false, array(
-                                    'alt'      => $item['alt'],
-                                    'class'    => $item['is_pack'] ? 'is-pack' : '',
-                                    'loading'  => 0 === $index ? 'eager' : 'lazy',
-                                    'decoding' => 'async',
-                                ) );
-                                ?>
+                        <?php foreach ( $gallery_items as $index => $item ) :
+                            $slide_attrs = array(
+                                'alt'      => $item['alt'],
+                                'loading'  => 0 === $index ? 'eager' : 'lazy',
+                                'decoding' => 'async',
+                                'sizes'    => '(max-width: 960px) 100vw, 620px',
+                            );
+                            if ( 0 === $index ) {
+                                $slide_attrs['fetchpriority'] = 'high';
+                            }
+                        ?>
+                            <div class="pdp-gallery__slide pdp-gallery__slide--<?php echo esc_attr( $item['fit'] ); ?><?php echo 0 === $index ? ' is-active' : ''; ?>" data-gallery-slide="<?php echo esc_attr( $index ); ?>" data-image-id="<?php echo esc_attr( $item['id'] ); ?>" data-image-type="<?php echo esc_attr( $item['type'] ); ?>">
+                                <?php echo wp_get_attachment_image( $item['id'], 'large', false, $slide_attrs ); ?>
                             </div>
                         <?php endforeach; ?>
                     <?php else : ?>
-                        <span class="noimg">JSD Paints</span>
+                        <div class="pdp-gallery__slide pdp-gallery__slide--contain is-active" data-gallery-slide="0">
+                            <?php echo jsd_product_placeholder_html(); ?>
+                        </div>
+                    <?php endif; ?>
+                    <div class="pdp-gallery__slide pdp-gallery__slide--contain pdp-gallery__slide--variation" data-gallery-variation-slide>
+                        <img alt="" decoding="async" data-variation-image>
+                    </div>
+                    <?php if ( $pack_overlay_id ) : ?>
+                        <span class="pdp-gallery__pack-overlay" title="JSD pack shot">
+                            <?php echo wp_get_attachment_image( $pack_overlay_id, 'thumbnail', false, array( 'alt' => $product->get_name() . ' packaging', 'loading' => 'lazy', 'decoding' => 'async' ) ); ?>
+                        </span>
                     <?php endif; ?>
                 </div>
                 <?php if ( count( $gallery_items ) > 1 ) : ?>
                     <div class="pdp-gallery__thumbs" role="group" aria-label="Product images">
                         <?php foreach ( $gallery_items as $index => $item ) : ?>
                             <button type="button" class="pdp-gallery__thumb<?php echo 0 === $index ? ' is-active' : ''; ?>" data-gallery-thumb="<?php echo esc_attr( $index ); ?>" aria-label="Show image <?php echo esc_attr( $index + 1 ); ?>">
-                                <?php echo wp_get_attachment_image( $item['id'], 'thumbnail', false, array( 'alt' => '' ) ); ?>
+                                <?php echo wp_get_attachment_image( $item['id'], 'thumbnail', false, array( 'alt' => '', 'loading' => 'lazy' ) ); ?>
                             </button>
                         <?php endforeach; ?>
                     </div>
@@ -160,7 +181,12 @@ foreach ( $related_ids as $rid ) {
                     <?php else : ?>
                         <?php if ( $options ) : ?>
                             <div class="pdp-pack-block">
-                                <span class="pdp-label">Pack size</span>
+                                <div class="pdp-pack-head">
+                                    <span class="pdp-label">Pack size</span>
+                                    <?php if ( $product->is_type( 'variable' ) && count( $options ) > 1 ) : ?>
+                                        <button type="button" class="pdp-pack-reset" data-pdp-pack-reset hidden>Reset selection</button>
+                                    <?php endif; ?>
+                                </div>
                                 <div class="pdp-packs" role="group" aria-label="Choose pack size">
                                     <?php foreach ( $options as $index => $option ) : ?>
                                         <button type="button"
@@ -172,6 +198,10 @@ foreach ( $related_ids as $rid ) {
                                             data-in-stock="<?php echo ! empty( $option['in_stock'] ) ? '1' : '0'; ?>"
                                             data-attr-key="<?php echo esc_attr( $option['attr_key'] ); ?>"
                                             data-attr-value="<?php echo esc_attr( $option['pack'] ); ?>"
+                                            data-variation-image="<?php echo esc_url( $option['image_url'] ); ?>"
+                                            data-variation-srcset="<?php echo esc_attr( $option['image_srcset'] ); ?>"
+                                            data-variation-fit="<?php echo esc_attr( $option['image_fit'] ); ?>"
+                                            data-variation-image-id="<?php echo esc_attr( $option['image_id'] ); ?>"
                                             aria-pressed="<?php echo 0 === $index ? 'true' : 'false'; ?>">
                                             <strong><?php echo esc_html( $option['pack'] ); ?></strong>
                                             <span><?php echo esc_html( $option['price_text'] ); ?></span>
@@ -181,7 +211,7 @@ foreach ( $related_ids as $rid ) {
                             </div>
                         <?php endif; ?>
 
-                        <form class="cart pdp-cart-form" method="post" action="<?php echo esc_url( get_permalink( $product_id ) ); ?>" data-pdp-form data-product-id="<?php echo esc_attr( $product_id ); ?>">
+                        <form class="cart pdp-cart-form" method="post" action="<?php echo esc_url( get_permalink( $product_id ) ); ?>" data-pdp-form data-product-id="<?php echo esc_attr( $product_id ); ?>"<?php echo $product->is_type( 'variable' ) ? ' data-variable="1"' : ''; ?>>
                             <input type="hidden" name="add-to-cart" value="<?php echo esc_attr( $product_id ); ?>">
                             <input type="hidden" name="variation_id" value="<?php echo $product->is_type( 'variable' ) && $default ? esc_attr( $default['id'] ) : ''; ?>" data-variation-input>
                             <?php if ( $default && ! empty( $default['attrs'] ) ) : ?>
@@ -299,9 +329,9 @@ foreach ( $related_ids as $rid ) {
                     </div>
                     <a class="section-link" href="<?php echo esc_url( wc_get_page_permalink( 'shop' ) ); ?>">Shop all <span aria-hidden="true">&#8594;</span></a>
                 </div>
-                <div class="product-grid">
+                <div class="product-grid product-grid--related">
                     <?php foreach ( $related_products as $related_product ) : ?>
-                        <?php echo jsd_get_product_card( $related_product ); ?>
+                        <?php echo jsd_get_product_card( $related_product, array( 'sizes' => '(max-width: 480px) 50vw, (max-width: 768px) 50vw, (max-width: 1024px) 33vw, 305px' ) ); ?>
                     <?php endforeach; ?>
                 </div>
             </section>

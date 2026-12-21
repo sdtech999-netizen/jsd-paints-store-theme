@@ -46,7 +46,11 @@ $hero_product = jsd_get_product_by_slug( 'premium-royal-glossy-finish' );
 if ( ! $hero_product && $bestsellers ) {
     $hero_product = $bestsellers[0];
 }
-$hero_image = $hero_product ? jsd_product_image_data( $hero_product, 'medium_large' ) : array( 'html' => '', 'is_pack' => false );
+$hero_image = $hero_product ? jsd_product_image_data( $hero_product, 'medium_large', array(
+    'sizes'   => '(max-width: 700px) 90vw, 220px',
+    'loading' => 'eager',
+    'eager'   => true,
+) ) : array( 'html' => '', 'fit' => 'contain', 'is_pack' => false );
 $hero_price = $hero_product ? jsd_price_from_text( $hero_product ) : '';
 
 $purposes = array(
@@ -139,7 +143,7 @@ $recent_reviews = get_comments( array(
                 <?php if ( $hero_product ) : ?>
                     <a class="hero-product" href="<?php echo esc_url( get_permalink( $hero_product->get_id() ) ); ?>">
                         <span class="hero-product__eyebrow">Bestseller</span>
-                        <span class="hero-product__img<?php echo $hero_image['is_pack'] ? ' is-pack' : ''; ?>">
+                        <span class="hero-product__img hero-product__img--<?php echo esc_attr( $hero_image['fit'] ); ?>">
                             <?php echo $hero_image['html']; ?>
                         </span>
                         <span class="hero-product__body">

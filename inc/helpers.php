@@ -129,12 +129,12 @@ function jsd_whatsapp_link( $message = '' ) {
     return $url;
 }
 
-function jsd_get_product_card( $product ) {
+function jsd_get_product_card( $product, $args = array() ) {
     if ( ! $product ) {
         return '';
     }
     ob_start();
-    get_template_part( 'template-parts/product-card', null, array( 'product' => $product ) );
+    get_template_part( 'template-parts/product-card', null, array( 'product' => $product, 'card_args' => $args ) );
     return ob_get_clean();
 }
 
@@ -231,7 +231,8 @@ function jsd_product_pack_options( $product ) {
                 $packs = jsd_pack_sizes( $product );
                 $pack  = $packs ? $packs[0] : '';
             }
-            $price = $variation->get_price();
+            $price           = $variation->get_price();
+            $variation_image = jsd_variation_image_data( $product, $variation, 'medium_large' );
             $options[] = array(
                 'id'           => $variation->get_id(),
                 'pack'         => $pack,
@@ -242,6 +243,10 @@ function jsd_product_pack_options( $product ) {
                 'in_stock'     => $variation->is_in_stock(),
                 'purchasable'  => $variation->is_purchasable(),
                 'attrs'        => $attrs,
+                'image_id'     => $variation_image['own_id'],
+                'image_url'    => $variation_image['url'],
+                'image_srcset' => $variation_image['srcset'],
+                'image_fit'    => $variation_image['fit'],
             );
         }
         usort( $options, function ( $a, $b ) {
@@ -253,36 +258,171 @@ function jsd_product_pack_options( $product ) {
         $pack  = $packs ? $packs[0] : '';
         $price = $product->get_price();
         $options[] = array(
-            'id'          => $product->get_id(),
-            'pack'        => $pack,
-            'attr_key'    => 'pack-size',
-            'price'       => '' === $price ? 0.0 : (float) $price,
-            'price_text'  => '' === $price ? '' : html_entity_decode( wp_strip_all_tags( wc_price( (float) $price ) ), ENT_QUOTES, 'UTF-8' ),
-            'price_html'  => '' === $price ? '' : wc_price( (float) $price ),
-            'in_stock'    => $product->is_in_stock(),
-            'purchasable' => $product->is_purchasable(),
-            'attrs'       => array(),
+            'id'           => $product->get_id(),
+            'pack'         => $pack,
+            'attr_key'     => 'pack-size',
+            'price'        => '' === $price ? 0.0 : (float) $price,
+            'price_text'   => '' === $price ? '' : html_entity_decode( wp_strip_all_tags( wc_price( (float) $price ) ), ENT_QUOTES, 'UTF-8' ),
+            'price_html'   => '' === $price ? '' : wc_price( (float) $price ),
+            'in_stock'     => $product->is_in_stock(),
+            'purchasable'  => $product->is_purchasable(),
+            'attrs'        => array(),
+            'image_id'     => 0,
+            'image_url'    => '',
+            'image_srcset' => '',
+            'image_fit'    => 'contain',
         );
     }
 
     return $options;
 }
 
-function jsd_product_image_data( $product, $size = 'medium_large' ) {
-    if ( ! $product ) {
-        return array( 'html' => '', 'is_pack' => false );
+function jsd_attachment_fit( $attachment_id, $product = null ) {
+    $attachment_id = absint( $attachment_id );
+    if ( ! $attachment_id ) {
+        return 'contain';
     }
-    $pack_id  = absint( $product->get_meta( '_jsd_pack_image_id', true ) );
-    $image_id = $pack_id ? $pack_id : $product->get_image_id();
-    if ( ! $image_id ) {
-        return array( 'html' => '<span class="noimg">JSD Paints</span>', 'is_pack' => false );
+    $explicit = get_post_meta( $attachment_id, '_jsd_image_fit', true );
+    if ( in_array( $explicit, array( 'contain', 'cover' ), true ) ) {
+        return $explicit;
     }
-    $html = wp_get_attachment_image( $image_id, $size, false, array(
-        'alt'      => $product->get_name(),
-        'loading'  => 'lazy',
-        'decoding' => 'async',
+    if ( $product ) {
+        $pack_id = absint( $product->get_meta( '_jsd_pack_image_id', true ) );
+        if ( $pack_id && $pack_id === $attachment_id ) {
+            return 'contain';
+        }
+    }
+    $media_map = jsd_media_ids();
+    $key       = array_search( $attachment_id, array_map( 'absint', $media_map ), true );
+    if ( is_string( $key ) ) {
+        if ( 0 === strpos( $key, 'editorial/' ) ) {
+            return 'cover';
+        }
+        if ( preg_match( '/(^|\/)(jsd-|pack-|range-)/i', $key ) ) {
+            return 'contain';
+        }
+    }
+    $title = strtolower( trim( (string) get_the_title( $attachment_id ) ) );
+    if ( preg_match( '/(jsd-|pack-|bottle|bucket|tin|container|product)/', $title ) ) {
+        return 'contain';
+    }
+    if ( preg_match( '/(lifestyle|editorial|living|bedroom|exterior|interior|roof|painter|ceiling|floor|villa|swatch|room|house|wall|photo)/', $title ) ) {
+        return 'cover';
+    }
+    return 'contain';
+}
+
+function jsd_product_placeholder_html( $label = 'JSD Paints', $extra_class = '' ) {
+    $classes = trim( 'product-placeholder noimg ' . $extra_class );
+    return '<span class="' . esc_attr( $classes ) . '" role="img" aria-label="' . esc_attr( $label ) . '">'
+        . '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14l1.2 13H3.8L5 7Z"/><path d="M9 7V5.5a3 3 0 0 1 6 0V7"/></svg>'
+        . '<span>' . esc_html( $label ) . '</span></span>';
+}
+
+function jsd_attachment_image_payload( $attachment_id, $size = 'medium_large', $product = null, $args = array() ) {
+    $attachment_id = absint( $attachment_id );
+    $args = wp_parse_args( $args, array(
+        'sizes'         => '(max-width: 480px) 50vw, (max-width: 960px) 33vw, 320px',
+        'loading'       => 'lazy',
+        'eager'         => false,
+        'alt'           => '',
+        'class'         => '',
+        'fetchpriority' => '',
     ) );
-    return array( 'html' => $html, 'is_pack' => (bool) $pack_id );
+
+    if ( ! $attachment_id ) {
+        return array( 'id' => 0, 'own_id' => 0, 'url' => '', 'srcset' => '', 'sizes' => $args['sizes'], 'fit' => 'contain', 'html' => '' );
+    }
+
+    $alt = $args['alt'];
+    if ( '' === $alt ) {
+        $alt = (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true );
+    }
+    $attrs = array(
+        'alt'      => $alt,
+        'loading'  => $args['eager'] ? 'eager' : $args['loading'],
+        'decoding' => 'async',
+        'sizes'    => $args['sizes'],
+    );
+    if ( $args['class'] ) {
+        $attrs['class'] = $args['class'];
+    }
+    if ( $args['eager'] ) {
+        $attrs['fetchpriority'] = $args['fetchpriority'] ? $args['fetchpriority'] : 'high';
+    } elseif ( $args['fetchpriority'] ) {
+        $attrs['fetchpriority'] = $args['fetchpriority'];
+    }
+
+    $html = wp_get_attachment_image( $attachment_id, $size, false, $attrs );
+    if ( ! $html ) {
+        return array( 'id' => 0, 'own_id' => 0, 'url' => '', 'srcset' => '', 'sizes' => $args['sizes'], 'fit' => 'contain', 'html' => jsd_product_placeholder_html() );
+    }
+
+    $url = wp_get_attachment_image_url( $attachment_id, $size );
+    if ( ! $url ) {
+        $url = wp_get_attachment_image_url( $attachment_id, 'full' );
+    }
+    $srcset = wp_get_attachment_image_srcset( $attachment_id, $size );
+    $sizes  = wp_get_attachment_image_sizes( $attachment_id, $size );
+
+    return array(
+        'id'     => $attachment_id,
+        'own_id' => $attachment_id,
+        'url'    => $url ? $url : '',
+        'srcset' => $srcset ? $srcset : '',
+        'sizes'  => $sizes ? $sizes : $args['sizes'],
+        'fit'    => jsd_attachment_fit( $attachment_id, $product ),
+        'html'   => $html,
+    );
+}
+
+function jsd_product_image_data( $product, $size = 'medium_large', $args = array() ) {
+    $defaults = array(
+        'sizes'         => '(max-width: 480px) 50vw, (max-width: 960px) 33vw, 320px',
+        'loading'       => 'lazy',
+        'eager'         => false,
+        'alt'           => '',
+        'fetchpriority' => '',
+    );
+    $args = wp_parse_args( $args, $defaults );
+
+    if ( ! $product ) {
+        return array( 'id' => 0, 'url' => '', 'srcset' => '', 'sizes' => $args['sizes'], 'fit' => 'contain', 'html' => '', 'is_pack' => false );
+    }
+
+    if ( '' === $args['alt'] ) {
+        $args['alt'] = $product->get_name();
+    }
+
+    $image_id = absint( $product->get_image_id() );
+    if ( ! $image_id ) {
+        return array(
+            'id'     => 0,
+            'url'    => '',
+            'srcset' => '',
+            'sizes'  => $args['sizes'],
+            'fit'    => 'contain',
+            'html'   => jsd_product_placeholder_html(),
+            'is_pack' => false,
+        );
+    }
+
+    $payload = jsd_attachment_image_payload( $image_id, $size, $product, $args );
+    $payload['is_pack'] = false;
+    return $payload;
+}
+
+function jsd_variation_image_data( $product, $variation, $size = 'medium_large' ) {
+    $own_id = ( $variation && is_object( $variation ) && method_exists( $variation, 'get_image_id' ) ) ? absint( $variation->get_image_id( 'edit' ) ) : 0;
+    if ( ! $own_id ) {
+        return array( 'id' => 0, 'own_id' => 0, 'url' => '', 'srcset' => '', 'sizes' => '', 'fit' => 'contain', 'html' => '' );
+    }
+    $alt = $product ? $product->get_name() : '';
+    return jsd_attachment_image_payload( $own_id, $size, $product, array(
+        'alt'           => $alt,
+        'loading'       => 'lazy',
+        'sizes'         => '(max-width: 480px) 50vw, (max-width: 960px) 45vw, 620px',
+    ) );
 }
 
 function jsd_product_short_benefit( $product, $words = 13 ) {
