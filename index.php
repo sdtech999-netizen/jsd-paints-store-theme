@@ -40,7 +40,7 @@ if ( is_search() ) {
                 <div class="shop-empty">
                     <h2>Nothing found</h2>
                     <p>Try a different search or browse the shop.</p>
-                    <a class="btn btn--primary" href="<?php echo esc_url( home_url( '/shop/' ) ); ?>">Browse products</a>
+                    <a class="btn btn--primary" href="<?php echo esc_url( function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'shop' ) : home_url( '/shop/' ) ); ?>">Browse products</a>
                 </div>
             <?php endif; ?>
         </div>

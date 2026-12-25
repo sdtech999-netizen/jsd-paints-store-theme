@@ -254,6 +254,45 @@ function jsd_pack_sort_key( $pack ) {
     return 9999;
 }
 
+function jsd_available_pack_sizes() {
+    static $packs = null;
+    if ( null !== $packs ) {
+        return $packs;
+    }
+    $packs = array();
+    if ( ! function_exists( 'wc_get_product' ) ) {
+        return $packs;
+    }
+
+    $product_ids = get_posts( array(
+        'post_type'        => 'product',
+        'post_status'      => 'publish',
+        'posts_per_page'   => -1,
+        'fields'           => 'ids',
+        'no_found_rows'    => true,
+        'suppress_filters' => true,
+    ) );
+
+    foreach ( $product_ids as $product_id ) {
+        $product = wc_get_product( $product_id );
+        if ( ! $product ) {
+            continue;
+        }
+        foreach ( jsd_pack_sizes( $product ) as $size ) {
+            $size = trim( (string) $size );
+            if ( '' !== $size ) {
+                $packs[] = $size;
+            }
+        }
+    }
+
+    $packs = array_values( array_unique( $packs ) );
+    usort( $packs, function ( $a, $b ) {
+        return jsd_pack_sort_key( $a ) <=> jsd_pack_sort_key( $b );
+    } );
+    return $packs;
+}
+
 function jsd_whatsapp_number() {
     $number = preg_replace( '/[^0-9]/', '', (string) jsd_get_option( 'whatsapp_number', '917305090651' ) );
     return $number ? $number : '917305090651';

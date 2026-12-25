@@ -18,7 +18,7 @@ if ( $options && ! $is_variable_multi ) {
     $default_index = 0;
 }
 $requested_pack = isset( $_GET['pack'] ) ? sanitize_text_field( wp_unslash( $_GET['pack'] ) ) : '';
-if ( $requested_pack && in_array( $requested_pack, array( '1L', '4L', '10L', '20L' ), true ) ) {
+if ( '' !== $requested_pack ) {
     foreach ( $options as $opt_index => $opt ) {
         if ( isset( $opt['pack'] ) && $opt['pack'] === $requested_pack ) {
             $default       = $opt;
@@ -34,7 +34,15 @@ $term         = ( $terms && ! is_wp_error( $terms ) ) ? $terms[0] : null;
 $category_name = $term ? $term->name : '';
 $category_link = $term ? get_term_link( $term ) : '';
 $range        = $product->get_meta( '_jsd_range', true );
-$range_label  = 'premium' === $range ? 'Premium' : ( 'economy' === $range ? 'Economy' : 'Enquiry' );
+$range_labels = array(
+    'premium' => 'Premium',
+    'economy' => 'Economy',
+    'enquire' => 'Enquiry',
+);
+$range_label  = isset( $range_labels[ $range ] ) ? $range_labels[ $range ] : '';
+if ( '' === $range_label && $on_request ) {
+    $range_label = 'Enquiry';
+}
 $benefit      = jsd_product_short_benefit( $product, 12 );
 $rating       = jsd_product_rating_html( $product );
 
@@ -70,7 +78,9 @@ if ( ! $default ) {
         <a href="<?php echo esc_url( $permalink ); ?>" class="pcard__image-link" aria-label="View <?php echo esc_attr( $product->get_name() ); ?>">
             <?php echo $image['html']; ?>
         </a>
-        <span class="pcard__badge pcard__badge--<?php echo esc_attr( $range ? $range : 'enquire' ); ?>"><?php echo esc_html( $range_label ); ?></span>
+        <?php if ( '' !== $range_label ) : ?>
+            <span class="pcard__badge pcard__badge--<?php echo esc_attr( $range ? $range : 'enquire' ); ?>"><?php echo esc_html( $range_label ); ?></span>
+        <?php endif; ?>
     </div>
     <div class="pcard__body">
         <div class="pcard__meta">

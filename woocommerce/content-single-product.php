@@ -21,8 +21,16 @@ $term         = ( $terms && ! is_wp_error( $terms ) ) ? $terms[0] : null;
 $category_name = $term ? $term->name : '';
 $category_link = $term ? get_term_link( $term ) : '';
 $range        = $product->get_meta( '_jsd_range', true );
-$range_label  = 'premium' === $range ? 'Premium' : ( 'economy' === $range ? 'Economy' : 'Enquiry' );
 $on_request   = jsd_is_price_on_request( $product );
+$range_labels = array(
+    'premium' => 'Premium',
+    'economy' => 'Economy',
+    'enquire' => 'Enquiry',
+);
+$range_label  = isset( $range_labels[ $range ] ) ? $range_labels[ $range ] : '';
+if ( '' === $range_label && $on_request ) {
+    $range_label = 'Enquiry';
+}
 $packs        = jsd_pack_sizes( $product );
 $options      = jsd_product_pack_options( $product );
 $is_variable  = $product->is_type( 'variable' );
@@ -190,7 +198,9 @@ foreach ( $product->get_upsell_ids() as $uid ) {
                     <?php if ( $category_name && $category_link && ! is_wp_error( $category_link ) ) : ?>
                         <a class="pdp-cat" href="<?php echo esc_url( $category_link ); ?>"><?php echo esc_html( $category_name ); ?></a>
                     <?php endif; ?>
-                    <span class="badge badge--<?php echo esc_attr( $range ? $range : 'enquire' ); ?>"><?php echo esc_html( $range_label ); ?></span>
+                    <?php if ( '' !== $range_label ) : ?>
+                        <span class="badge badge--<?php echo esc_attr( $range ? $range : 'enquire' ); ?>"><?php echo esc_html( $range_label ); ?></span>
+                    <?php endif; ?>
                     <?php echo $rating; ?>
                 </div>
 
@@ -349,7 +359,7 @@ foreach ( $product->get_upsell_ids() as $uid ) {
                 <table class="spec-table">
                     <tbody>
                         <tr><th>Category</th><td><?php echo esc_html( $category_name ? $category_name : 'JSD Paints' ); ?></td></tr>
-                        <tr><th>Range</th><td><?php echo esc_html( $range_label ); ?></td></tr>
+                        <?php if ( '' !== $range_label ) : ?><tr><th>Range</th><td><?php echo esc_html( $range_label ); ?></td></tr><?php endif; ?>
                         <?php if ( $product_type ) : ?><tr><th>Product type</th><td><?php echo esc_html( $product_type ); ?></td></tr><?php endif; ?>
                         <?php if ( $suitability ) : ?><tr><th>Suitability</th><td><?php echo esc_html( $suitability ); ?></td></tr><?php endif; ?>
                         <?php if ( $finish ) : ?><tr><th>Finish</th><td><?php echo esc_html( $finish ); ?></td></tr><?php endif; ?>

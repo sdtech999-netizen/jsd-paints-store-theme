@@ -8,6 +8,11 @@ add_action( 'after_setup_theme', function () {
     remove_action( 'woocommerce_after_single_product_summary', 'woocommerce_output_related_products', 20 );
 }, 20 );
 
+add_filter( 'woocommerce_account_menu_items', function ( $items ) {
+    unset( $items['downloads'] );
+    return $items;
+} );
+
 function jsd_purge_product_caches( $post_id ) {
     $post_id = absint( $post_id );
     if ( ! $post_id ) {
@@ -141,7 +146,7 @@ add_action( 'woocommerce_product_query', function ( $q ) {
     $has_price_filter = ( $min > 0 || $max > 0 );
 
     $pack = isset( $_GET['pack'] ) ? sanitize_text_field( wp_unslash( $_GET['pack'] ) ) : '';
-    $has_pack_filter = in_array( $pack, array( '1L', '4L', '10L', '20L' ), true );
+    $has_pack_filter = in_array( $pack, jsd_available_pack_sizes(), true );
 
     if ( $has_pack_filter ) {
         $meta_query[] = array(

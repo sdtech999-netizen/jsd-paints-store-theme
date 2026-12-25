@@ -260,7 +260,7 @@ function jsd_shop_current_filters() {
         $filters['max_price'] = $max;
     }
     $pack = isset( $_GET['pack'] ) ? sanitize_text_field( wp_unslash( $_GET['pack'] ) ) : '';
-    if ( in_array( $pack, array( '1L', '4L', '10L', '20L' ), true ) ) {
+    if ( in_array( $pack, jsd_available_pack_sizes(), true ) ) {
         $filters['pack'] = $pack;
     }
     $range = isset( $_GET['jsd_range'] ) ? sanitize_key( wp_unslash( $_GET['jsd_range'] ) ) : '';

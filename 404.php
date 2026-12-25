@@ -19,7 +19,7 @@ get_header();
                 <h2>Looking for a product?</h2>
                 <p>Browse JSD paints, primers and waterproofing, or use the search bar at the top of the page.</p>
                 <div class="shop-empty__actions">
-                    <a class="btn btn--primary" href="<?php echo esc_url( home_url( '/shop/' ) ); ?>">Browse products</a>
+                    <a class="btn btn--primary" href="<?php echo esc_url( function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'shop' ) : home_url( '/shop/' ) ); ?>">Browse products</a>
                     <a class="btn btn--ghost" href="<?php echo esc_url( home_url( '/' ) ); ?>">Back to home</a>
                 </div>
             </div>

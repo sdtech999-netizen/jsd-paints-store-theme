@@ -12,8 +12,10 @@ $search_value = get_search_query();
 
 $min_price  = isset( $_GET['min_price'] ) ? (float) wp_unslash( $_GET['min_price'] ) : 0;
 $max_price  = isset( $_GET['max_price'] ) ? (float) wp_unslash( $_GET['max_price'] ) : 0;
+$available_packs = jsd_available_pack_sizes();
+$currency_symbol = function_exists( 'get_woocommerce_currency_symbol' ) ? get_woocommerce_currency_symbol() : '₹';
 $active_pack = isset( $_GET['pack'] ) ? sanitize_text_field( wp_unslash( $_GET['pack'] ) ) : '';
-if ( ! in_array( $active_pack, array( '1L', '4L', '10L', '20L' ), true ) ) {
+if ( ! in_array( $active_pack, $available_packs, true ) ) {
     $active_pack = '';
 }
 $active_range = isset( $_GET['jsd_range'] ) ? sanitize_key( wp_unslash( $_GET['jsd_range'] ) ) : '';
@@ -122,7 +124,7 @@ if ( $is_search ) {
                         <input type="hidden" name="orderby" value="<?php echo esc_attr( $active_orderby ); ?>">
 
                         <div class="filter-block">
-                            <h2 class="filter-title">Price (₹)</h2>
+                            <h2 class="filter-title">Price (<?php echo esc_html( $currency_symbol ); ?>)</h2>
                             <div class="price-inputs">
                                 <label>
                                     <span class="sr-only">Minimum price</span>
@@ -140,7 +142,7 @@ if ( $is_search ) {
                             <h2 class="filter-title">Pack size</h2>
                             <div class="filter-pills">
                                 <label><input type="radio" name="pack" value="" <?php checked( $active_pack, '' ); ?>><span>Any</span></label>
-                                <?php foreach ( array( '1L', '4L', '10L', '20L' ) as $pack ) : ?>
+                                <?php foreach ( $available_packs as $pack ) : ?>
                                     <label><input type="radio" name="pack" value="<?php echo esc_attr( $pack ); ?>" <?php checked( $active_pack, $pack ); ?>><span><?php echo esc_html( $pack ); ?></span></label>
                                 <?php endforeach; ?>
                             </div>
@@ -213,7 +215,7 @@ if ( $is_search ) {
                         <div class="active-filters" aria-label="Active filters">
                             <?php if ( $min_price > 0 || $max_price > 0 ) : ?>
                                 <a class="filter-chip" href="<?php echo esc_url( jsd_shop_filter_url( array_merge( $persist_args, array_filter( array( 'pack' => $active_pack, 'jsd_range' => $active_range ) ) ) ) ); ?>">
-                                    Price: <?php echo esc_html( ( $min_price > 0 ? '₹' . (int) $min_price : '₹0' ) . ' – ' . ( $max_price > 0 ? '₹' . (int) $max_price : 'Any' ) ); ?> &times;
+                                    Price: <?php echo esc_html( ( $min_price > 0 ? $currency_symbol . (int) $min_price : $currency_symbol . '0' ) . ' – ' . ( $max_price > 0 ? $currency_symbol . (int) $max_price : 'Any' ) ); ?> &times;
                                 </a>
                             <?php endif; ?>
                             <?php if ( $active_pack ) : ?>

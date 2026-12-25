@@ -4,6 +4,20 @@ get_header();
 
 $shop_url = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'shop' ) : home_url( '/shop/' );
 $categories = jsd_shop_categories();
+$available_packs = jsd_available_pack_sizes();
+$pack_range_text = '';
+$pack_list_text  = '';
+if ( $available_packs ) {
+    $pack_count      = count( $available_packs );
+    $pack_range_text = 1 === $pack_count ? $available_packs[0] : $available_packs[0] . ' to ' . $available_packs[ $pack_count - 1 ];
+    if ( 1 === $pack_count ) {
+        $pack_list_text = $available_packs[0];
+    } elseif ( 2 === $pack_count ) {
+        $pack_list_text = $available_packs[0] . ' and ' . $available_packs[1];
+    } else {
+        $pack_list_text = implode( ', ', array_slice( $available_packs, 0, -1 ) ) . ' and ' . $available_packs[ $pack_count - 1 ];
+    }
+}
 $term_link = function ( $slug ) use ( $shop_url ) {
     $term = get_term_by( 'slug', $slug, 'product_cat' );
     if ( $term ) {
@@ -93,36 +107,12 @@ if ( $hero_tile_image_id ) {
 }
 
 $purposes = array(
-    array(
-        'title' => 'Interior walls',
-        'desc'  => 'Emulsions and finishes for living rooms, bedrooms and more',
-        'slug'  => 'interior-paints',
-    ),
-    array(
-        'title' => 'Exterior walls',
-        'desc'  => 'Weather-ready emulsions for facades and outside walls',
-        'slug'  => 'exterior-paints',
-    ),
-    array(
-        'title' => 'Waterproofing &amp; damp proof',
-        'desc'  => 'Terrace, roof and damp-proof coating options',
-        'slug'  => 'damp-proof-waterproofing',
-    ),
-    array(
-        'title' => 'Surface preparation',
-        'desc'  => 'Interior and exterior primers before the topcoat',
-        'slug'  => 'primers',
-    ),
-    array(
-        'title' => 'Ceilings',
-        'desc'  => 'Smooth matte finishes for ceilings',
-        'slug'  => 'ceiling-paints',
-    ),
-    array(
-        'title' => 'Floor &amp; speciality',
-        'desc'  => 'Purpose-built coatings for specific surfaces',
-        'slug'  => 'speciality-coatings',
-    ),
+    'interior-paints',
+    'exterior-paints',
+    'damp-proof-waterproofing',
+    'primers',
+    'ceiling-paints',
+    'speciality-coatings',
 );
 
 $hero_cta_primary_url = trim( (string) jsd_get_option( 'hero_cta_primary_url' ) );
@@ -168,7 +158,9 @@ $recent_reviews = get_comments( array(
                         <a class="btn btn--ghost btn--lg" href="<?php echo esc_url( $hero_cta_secondary_url ); ?>"><?php echo esc_html( jsd_get_option( 'hero_cta_secondary_label' ) ); ?></a>
                     </div>
                     <ul class="shop-hero__trust">
-                        <li><strong>1L to 20L</strong><span>Pack sizes</span></li>
+                        <?php if ( '' !== $pack_range_text ) : ?>
+                            <li><strong><?php echo esc_html( $pack_range_text ); ?></strong><span>Pack sizes</span></li>
+                        <?php endif; ?>
                         <li><strong>Genuine JSD</strong><span>Authentic packs</span></li>
                         <li><strong>Pan-India</strong><span>PIN-confirmed delivery</span></li>
                     </ul>
@@ -268,17 +260,25 @@ $recent_reviews = get_comments( array(
                 </div>
             </div>
             <div class="purpose-grid">
-                <?php foreach ( $purposes as $item ) :
-                    $purpose_term = get_term_by( 'slug', $item['slug'], 'product_cat' );
-                    $purpose_image = $purpose_term ? jsd_category_image_html( $purpose_term, 'medium_large' ) : '';
+                <?php foreach ( $purposes as $purpose_slug ) :
+                    $purpose_term = get_term_by( 'slug', $purpose_slug, 'product_cat' );
+                    if ( ! $purpose_term ) {
+                        continue;
+                    }
+                    $purpose_link = get_term_link( $purpose_term );
+                    if ( is_wp_error( $purpose_link ) ) {
+                        continue;
+                    }
+                    $purpose_image = jsd_category_image_html( $purpose_term, 'medium_large' );
+                    $purpose_desc  = $purpose_term->description ? wp_trim_words( wp_strip_all_tags( $purpose_term->description ), 16, '…' ) : '';
                 ?>
-                    <a class="purpose-card" href="<?php echo esc_url( $term_link( $item['slug'] ) ); ?>">
+                    <a class="purpose-card" href="<?php echo esc_url( $purpose_link ); ?>">
                         <span class="purpose-card__img">
                             <?php echo $purpose_image; ?>
                         </span>
                         <span class="purpose-card__body">
-                            <strong><?php echo wp_kses_post( $item['title'] ); ?></strong>
-                            <span><?php echo esc_html( $item['desc'] ); ?></span>
+                            <strong><?php echo esc_html( $purpose_term->name ); ?></strong>
+                            <?php if ( '' !== $purpose_desc ) : ?><span><?php echo esc_html( $purpose_desc ); ?></span><?php endif; ?>
                             <em>Shop now <span aria-hidden="true">&#8594;</span></em>
                         </span>
                     </a>
@@ -357,7 +357,7 @@ $recent_reviews = get_comments( array(
                 <div class="benefit-card">
                     <span class="benefit-card__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l1 5H6l1-5ZM6 8v13h12V8M9 12h6"/></svg></span>
                     <h3>Pack sizes for every job</h3>
-                    <p>Choose from 1L, 4L, 10L and 20L options where available.</p>
+                    <p><?php echo '' !== $pack_list_text ? 'Choose from ' . esc_html( $pack_list_text ) . ' options where available.' : 'Choose the pack size that matches your job.'; ?></p>
                 </div>
                 <div class="benefit-card">
                     <span class="benefit-card__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg></span>
@@ -442,7 +442,7 @@ $recent_reviews = get_comments( array(
             <div class="faq-list">
                 <div class="faq-item">
                     <button class="faq-q" type="button" aria-expanded="false">How do I choose the right pack size? <span>+</span></button>
-                    <div class="faq-a"><p>Most JSD products are available in 1L, 4L, 10L and 20L packs. Pick a pack on the product card or product page and the price updates instantly.</p></div>
+                    <div class="faq-a"><p><?php echo '' !== $pack_list_text ? 'Most JSD products are available in ' . esc_html( $pack_list_text ) . ' packs.' : 'Each JSD product lists its available pack sizes.'; ?> Pick a pack on the product card or product page and the price updates instantly.</p></div>
                 </div>
                 <div class="faq-item">
                     <button class="faq-q" type="button" aria-expanded="false">Are the prices on the store final? <span>+</span></button>
