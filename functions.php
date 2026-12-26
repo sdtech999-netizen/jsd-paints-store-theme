@@ -14,3 +14,4 @@ require_once JSD_THEME_DIR . '/inc/shipping.php';
 require_once JSD_THEME_DIR . '/inc/shortcodes.php';
 require_once JSD_THEME_DIR . '/inc/analytics.php';
 require_once JSD_THEME_DIR . '/inc/seo.php';
+require_once JSD_THEME_DIR . '/inc/assistant.php';
