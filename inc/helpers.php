@@ -5,6 +5,18 @@ function jsd_store_setting_defaults() {
     return array(
         'announcement_text'          => 'Genuine JSD Paints - Made in Chennai - Pan-India shipping',
         'announcement_note'          => '',
+        'announcement_enabled'       => 1,
+        'announcement_cta_label'     => '',
+        'announcement_cta_url'       => '',
+        'promo_enabled'              => 0,
+        'promo_label'                => '',
+        'promo_title'                => '',
+        'promo_text'                 => '',
+        'promo_cta_label'            => '',
+        'promo_cta_url'              => '',
+        'promo_expires'              => '',
+        'promo_dismiss_days'         => 7,
+        'legacy_notice_cleanup'      => 1,
         'whatsapp_number'            => '917305090651',
         'phone_primary'              => '+91 73050 90651',
         'phone_secondary'            => '+91 91500 43873',
@@ -673,5 +685,78 @@ function jsd_category_icon( $slug ) {
         'base-paints'              => '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16V4Z"/></svg>',
     );
     return isset( $icons[ $slug ] ) ? $icons[ $slug ] : '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>';
+}
+
+function jsd_promo_expires_date() {
+    $expires = trim( (string) jsd_get_option( 'promo_expires', '' ) );
+    if ( ! preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $expires, $match ) ) {
+        return '';
+    }
+    if ( ! checkdate( (int) $match[2], (int) $match[3], (int) $match[1] ) ) {
+        return '';
+    }
+    return $expires;
+}
+
+function jsd_promo_is_visible() {
+    if ( ! (int) jsd_get_option( 'promo_enabled', 0 ) ) {
+        return false;
+    }
+
+    $title = trim( (string) jsd_get_option( 'promo_title', '' ) );
+    $text  = trim( (string) jsd_get_option( 'promo_text', '' ) );
+    if ( '' === $title && '' === $text ) {
+        return false;
+    }
+
+    $expires = jsd_promo_expires_date();
+    if ( '' !== $expires && wp_date( 'Y-m-d' ) > $expires ) {
+        return false;
+    }
+
+    if ( function_exists( 'is_cart' ) && function_exists( 'is_checkout' ) && ( is_cart() || is_checkout() ) ) {
+        return false;
+    }
+
+    return true;
+}
+
+function jsd_render_promo_panel() {
+    if ( ! jsd_promo_is_visible() ) {
+        return;
+    }
+
+    $label        = trim( (string) jsd_get_option( 'promo_label', '' ) );
+    $title        = trim( (string) jsd_get_option( 'promo_title', '' ) );
+    $text         = trim( (string) jsd_get_option( 'promo_text', '' ) );
+    $cta_label    = trim( (string) jsd_get_option( 'promo_cta_label', '' ) );
+    $cta_url      = trim( (string) jsd_get_option( 'promo_cta_url', '' ) );
+    $expires      = jsd_promo_expires_date();
+    $dismiss_days = (int) jsd_get_option( 'promo_dismiss_days', 7 );
+    $dismiss_days = max( 1, min( 365, $dismiss_days ) );
+    $key          = substr( md5( $label . '|' . $title . '|' . $text . '|' . $expires ), 0, 12 );
+    $aria_label   = '' !== $title ? $title : 'Store announcement';
+    ?>
+    <aside class="jsd-promo" data-promo-panel data-promo-key="<?php echo esc_attr( $key ); ?>" data-promo-dismiss-days="<?php echo esc_attr( $dismiss_days ); ?>" aria-label="<?php echo esc_attr( $aria_label ); ?>" aria-hidden="true">
+        <button type="button" class="jsd-promo__close" data-promo-close aria-label="Dismiss announcement">&times;</button>
+        <span class="jsd-promo__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>
+        </span>
+        <div class="jsd-promo__body">
+            <?php if ( '' !== $label ) : ?>
+                <p class="jsd-promo__eyebrow"><?php echo esc_html( $label ); ?></p>
+            <?php endif; ?>
+            <?php if ( '' !== $title ) : ?>
+                <p class="jsd-promo__title"><?php echo esc_html( $title ); ?></p>
+            <?php endif; ?>
+            <?php if ( '' !== $text ) : ?>
+                <p class="jsd-promo__text"><?php echo esc_html( $text ); ?></p>
+            <?php endif; ?>
+            <?php if ( '' !== $cta_label && '' !== $cta_url ) : ?>
+                <a class="btn btn--primary btn--sm jsd-promo__cta" href="<?php echo esc_url( $cta_url ); ?>"><?php echo esc_html( $cta_label ); ?></a>
+            <?php endif; ?>
+        </div>
+    </aside>
+    <?php
 }
 

@@ -19,6 +19,7 @@ function jsd_sanitize_store_settings( $input ) {
     $text_fields = array(
         'ga4_id', 'gtm_id', 'meta_pixel_id', 'google_ads_id', 'google_ads_label',
         'serviceable_pin_prefixes', 'whatsapp_number', 'announcement_text', 'announcement_note',
+        'announcement_cta_label', 'promo_label', 'promo_title', 'promo_cta_label',
         'phone_primary', 'phone_secondary', 'footer_hours',
         'hero_pill', 'hero_title', 'hero_tag', 'hero_cta_primary_label', 'hero_cta_secondary_label',
         'hero_image_alt', 'hero_product_badge', 'hero_tile_title', 'hero_tile_link_label',
@@ -46,7 +47,7 @@ function jsd_sanitize_store_settings( $input ) {
         }
     }
 
-    $textarea_fields = array( 'contact_address', 'footer_note', 'hero_text', 'delivery_text', 'delivery_note', 'faq_price_answer' );
+    $textarea_fields = array( 'contact_address', 'footer_note', 'hero_text', 'delivery_text', 'delivery_note', 'faq_price_answer', 'promo_text' );
     foreach ( $textarea_fields as $field ) {
         if ( isset( $input[ $field ] ) ) {
             $clean[ $field ] = sanitize_textarea_field( wp_unslash( $input[ $field ] ) );
@@ -57,7 +58,21 @@ function jsd_sanitize_store_settings( $input ) {
         $clean['contact_email'] = sanitize_email( wp_unslash( $input['contact_email'] ) );
     }
 
-    $url_fields = array( 'hero_cta_primary_url', 'hero_cta_secondary_url', 'social_instagram', 'social_facebook', 'social_youtube', 'social_linkedin' );
+    if ( ! empty( $input['form_submitted'] ) ) {
+        foreach ( array( 'announcement_enabled', 'promo_enabled', 'legacy_notice_cleanup' ) as $toggle ) {
+            $clean[ $toggle ] = ! empty( $input[ $toggle ] ) ? 1 : 0;
+        }
+        $dismiss_days = isset( $input['promo_dismiss_days'] ) ? absint( $input['promo_dismiss_days'] ) : 7;
+        $clean['promo_dismiss_days'] = max( 1, min( 365, $dismiss_days ) );
+    }
+
+    if ( isset( $input['promo_expires'] ) ) {
+        $expires = sanitize_text_field( wp_unslash( $input['promo_expires'] ) );
+        $valid   = preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $expires, $match ) && checkdate( (int) $match[2], (int) $match[3], (int) $match[1] );
+        $clean['promo_expires'] = $valid ? $expires : '';
+    }
+
+    $url_fields = array( 'hero_cta_primary_url', 'hero_cta_secondary_url', 'announcement_cta_url', 'promo_cta_url', 'social_instagram', 'social_facebook', 'social_youtube', 'social_linkedin' );
     foreach ( $url_fields as $field ) {
         if ( isset( $input[ $field ] ) ) {
             $value = trim( (string) wp_unslash( $input[ $field ] ) );
@@ -155,10 +170,30 @@ function jsd_render_settings_page() {
         <form method="post" action="options.php">
             <?php settings_fields( 'jsd_store_settings_group' ); ?>
 
+            <input type="hidden" name="jsd_store_settings[form_submitted]" value="1">
+
             <h2 class="title">Announcement bar</h2>
+            <p class="description">Storefront-wide message shown at the top of every page. All text and links come from these settings.</p>
             <table class="form-table" role="presentation">
-                <tr><th scope="row"><label for="jsd-announce">Announcement bar text</label></th><td><input id="jsd-announce" class="regular-text" name="jsd_store_settings[announcement_text]" value="<?php echo esc_attr( $get( 'announcement_text' ) ); ?>"><p class="description">Shown in the storefront header bar.</p></td></tr>
-                <tr><th scope="row"><label for="jsd-announce-note">Announcement bar note</label></th><td><input id="jsd-announce-note" class="large-text" name="jsd_store_settings[announcement_note]" value="<?php echo esc_attr( $get( 'announcement_note' ) ); ?>"><p class="description">Optional second note shown beside the announcement text.</p></td></tr>
+                <tr><th scope="row">Announcement bar</th><td><label><input type="checkbox" name="jsd_store_settings[announcement_enabled]" value="1" <?php checked( (int) $get( 'announcement_enabled' ), 1 ); ?>> Show the announcement bar</label></td></tr>
+                <tr><th scope="row"><label for="jsd-announce">Announcement bar text</label></th><td><input id="jsd-announce" class="large-text" name="jsd_store_settings[announcement_text]" value="<?php echo esc_attr( $get( 'announcement_text' ) ); ?>"><p class="description">Main message shown in the storefront header bar.</p></td></tr>
+                <tr><th scope="row"><label for="jsd-announce-note">Announcement bar note</label></th><td><input id="jsd-announce-note" class="large-text" name="jsd_store_settings[announcement_note]" value="<?php echo esc_attr( $get( 'announcement_note' ) ); ?>"><p class="description">Optional second line or supporting note shown beside the announcement text.</p></td></tr>
+                <tr><th scope="row"><label for="jsd-announce-cta-label">Announcement link label</label></th><td><input id="jsd-announce-cta-label" class="regular-text" name="jsd_store_settings[announcement_cta_label]" value="<?php echo esc_attr( $get( 'announcement_cta_label' ) ); ?>" placeholder="e.g. Call us"><p class="description">Optional short link shown at the end of the announcement message.</p></td></tr>
+                <tr><th scope="row"><label for="jsd-announce-cta-url">Announcement link URL</label></th><td><input id="jsd-announce-cta-url" class="large-text" name="jsd_store_settings[announcement_cta_url]" value="<?php echo esc_attr( $get( 'announcement_cta_url' ) ); ?>" placeholder="e.g. tel:+917305090651 or /contact/"><p class="description">Supports a page path, full URL, <code>tel:</code> or <code>mailto:</code> link. Required when a link label is set.</p></td></tr>
+            </table>
+
+            <h2 class="title">Promo panel (bottom-left)</h2>
+            <p class="description">Optional dismissible slide-in card shown once per visitor. Leave disabled or blank to hide it completely.</p>
+            <table class="form-table" role="presentation">
+                <tr><th scope="row">Promo panel</th><td><label><input type="checkbox" name="jsd_store_settings[promo_enabled]" value="1" <?php checked( (int) $get( 'promo_enabled' ), 1 ); ?>> Show the promo panel</label></td></tr>
+                <tr><th scope="row"><label for="jsd-promo-label">Eyebrow label</label></th><td><input id="jsd-promo-label" class="regular-text" name="jsd_store_settings[promo_label]" value="<?php echo esc_attr( $get( 'promo_label' ) ); ?>" placeholder="e.g. Store update"><p class="description">Optional small uppercase label above the promo title.</p></td></tr>
+                <tr><th scope="row"><label for="jsd-promo-title">Promo title</label></th><td><input id="jsd-promo-title" class="large-text" name="jsd_store_settings[promo_title]" value="<?php echo esc_attr( $get( 'promo_title' ) ); ?>"></td></tr>
+                <tr><th scope="row"><label for="jsd-promo-text">Promo message</label></th><td><textarea id="jsd-promo-text" class="large-text" rows="2" name="jsd_store_settings[promo_text]"><?php echo esc_textarea( $get( 'promo_text' ) ); ?></textarea></td></tr>
+                <tr><th scope="row"><label for="jsd-promo-cta-label">Button label</label></th><td><input id="jsd-promo-cta-label" class="regular-text" name="jsd_store_settings[promo_cta_label]" value="<?php echo esc_attr( $get( 'promo_cta_label' ) ); ?>" placeholder="e.g. Shop now"></td></tr>
+                <tr><th scope="row"><label for="jsd-promo-cta-url">Button URL</label></th><td><input id="jsd-promo-cta-url" class="large-text" name="jsd_store_settings[promo_cta_url]" value="<?php echo esc_attr( $get( 'promo_cta_url' ) ); ?>" placeholder="e.g. /shop/"><p class="description">Required when a button label is set.</p></td></tr>
+                <tr><th scope="row"><label for="jsd-promo-expires">Expiry date</label></th><td><input id="jsd-promo-expires" type="date" name="jsd_store_settings[promo_expires]" value="<?php echo esc_attr( $get( 'promo_expires' ) ); ?>"><p class="description">Optional. The promo panel stops showing after this date (site timezone).</p></td></tr>
+                <tr><th scope="row"><label for="jsd-promo-dismiss-days">Remember dismissal for</label></th><td><input id="jsd-promo-dismiss-days" type="number" min="1" max="365" step="1" class="small-text" name="jsd_store_settings[promo_dismiss_days]" value="<?php echo esc_attr( max( 1, min( 365, (int) $get( 'promo_dismiss_days' ) ) ) ); ?>"> day(s)<p class="description">How long a visitor who closes the panel will not see it again.</p></td></tr>
+                <tr><th scope="row">Legacy notification plugins</th><td><label><input type="checkbox" name="jsd_store_settings[legacy_notice_cleanup]" value="1" <?php checked( (int) $get( 'legacy_notice_cleanup' ), 1 ); ?>> Suppress frontend output from WPFront Notification Bar and Popup Maker</label><p class="description">Recommended. The theme announcement bar and promo panel replace those plugin bars so old hardcoded messages do not appear. Uncheck only if you intentionally use those plugins elsewhere on the storefront.</p></td></tr>
             </table>
 
             <h2 class="title">Shop by purpose / homepage</h2>

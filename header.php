@@ -5,8 +5,11 @@ $cart_url    = function_exists( 'wc_get_cart_url' ) ? wc_get_cart_url() : home_u
 $account_url = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : home_url( '/my-account/' );
 $categories  = jsd_shop_categories();
 $custom_logo_id = get_theme_mod( 'custom_logo' );
-$announcement_text = (string) jsd_get_option( 'announcement_text' );
-$announcement_note = (string) jsd_get_option( 'announcement_note' );
+$announcement_enabled   = (int) jsd_get_option( 'announcement_enabled', 1 );
+$announcement_text      = trim( (string) jsd_get_option( 'announcement_text' ) );
+$announcement_note      = trim( (string) jsd_get_option( 'announcement_note' ) );
+$announcement_cta_label = trim( (string) jsd_get_option( 'announcement_cta_label' ) );
+$announcement_cta_url   = trim( (string) jsd_get_option( 'announcement_cta_url' ) );
 ?><!doctype html>
 <html <?php language_attributes(); ?>>
 <head>
@@ -19,13 +22,19 @@ $announcement_note = (string) jsd_get_option( 'announcement_note' );
 <a class="skip-link" href="#main">Skip to content</a>
 
 <header class="site-header" data-site-header>
+    <?php if ( $announcement_enabled ) : ?>
     <div class="header-top">
         <div class="container header-top__inner">
             <p class="header-top__msg">
                 <span class="header-top__dot" aria-hidden="true"></span>
-                <?php echo esc_html( $announcement_text ); ?>
+                <?php if ( '' !== $announcement_text ) : ?>
+                    <span class="header-top__text"><?php echo esc_html( $announcement_text ); ?></span>
+                <?php endif; ?>
                 <?php if ( '' !== $announcement_note ) : ?>
                     <span class="header-top__note">&middot; <?php echo esc_html( $announcement_note ); ?></span>
+                <?php endif; ?>
+                <?php if ( '' !== $announcement_cta_label && '' !== $announcement_cta_url ) : ?>
+                    <a class="header-top__cta" href="<?php echo esc_url( $announcement_cta_url ); ?>"><?php echo esc_html( $announcement_cta_label ); ?></a>
                 <?php endif; ?>
             </p>
             <div class="header-top__links">
@@ -34,6 +43,7 @@ $announcement_note = (string) jsd_get_option( 'announcement_note' );
             </div>
         </div>
     </div>
+    <?php endif; ?>
 
     <div class="header-main">
         <div class="container header-main__inner">

@@ -94,6 +94,7 @@ $socials = array_filter( $socials, function ( $url ) { return '' !== trim( (stri
     </div>
 </footer>
 
+<?php jsd_render_promo_panel(); ?>
 <?php echo jsd_mobile_cart_bar_html(); ?>
 <div class="toast" data-toast role="status" aria-live="polite"></div>
 <?php wp_footer(); ?>

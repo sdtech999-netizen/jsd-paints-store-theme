@@ -149,3 +149,21 @@ add_filter( 'pre_get_document_title', function ( $title ) {
     }
     return $title;
 } );
+
+add_filter( 'wpfront_notification_bar_enabled', function ( $enabled ) {
+    return (int) jsd_get_option( 'legacy_notice_cleanup', 1 ) ? false : $enabled;
+} );
+
+add_filter( 'pum_popup_is_loadable', function ( $loadable ) {
+    return (int) jsd_get_option( 'legacy_notice_cleanup', 1 ) ? false : $loadable;
+} );
+
+add_action( 'wp_enqueue_scripts', function () {
+    if ( ! (int) jsd_get_option( 'legacy_notice_cleanup', 1 ) ) {
+        return;
+    }
+    foreach ( array( 'wpfront-notification-bar', 'wpfront-notification-bar-custom', 'popup-maker-site' ) as $handle ) {
+        wp_dequeue_style( $handle );
+        wp_dequeue_script( $handle );
+    }
+}, 999 );

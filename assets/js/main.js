@@ -862,10 +862,44 @@
   }
 
   /* ------------------------------------------------------------------
+   * Promo panel
+   * ------------------------------------------------------------------ */
+  var promoPanel = $("[data-promo-panel]");
+  var dismissPromo = null;
+
+  if (promoPanel) {
+    var promoKey = promoPanel.getAttribute("data-promo-key") || "default";
+    var promoDays = parseInt(promoPanel.getAttribute("data-promo-dismiss-days"), 10);
+    if (!promoDays || promoDays < 1) promoDays = 7;
+    var promoStorageKey = "jsd_promo_dismissed_" + promoKey;
+    var promoDismissed = parseInt(storageGet(promoStorageKey, 0), 10) || 0;
+    var promoIsDismissed = promoDismissed > 0 && (Date.now() - promoDismissed) < promoDays * 86400000;
+
+    if (promoIsDismissed) {
+      promoPanel.remove();
+      promoPanel = null;
+    } else {
+      dismissPromo = function () {
+        storageSet(promoStorageKey, Date.now());
+        promoPanel.classList.remove("is-visible");
+        promoPanel.setAttribute("aria-hidden", "true");
+      };
+      $$("[data-promo-close]", promoPanel).forEach(function (btn) {
+        btn.addEventListener("click", dismissPromo);
+      });
+      window.setTimeout(function () {
+        promoPanel.classList.add("is-visible");
+        promoPanel.setAttribute("aria-hidden", "false");
+      }, 1400);
+    }
+  }
+
+  /* ------------------------------------------------------------------
    * Global keyboard handling
    * ------------------------------------------------------------------ */
   document.addEventListener("keydown", function (event) {
     if (event.key !== "Escape") return;
+    if (promoPanel && promoPanel.classList.contains("is-visible") && typeof dismissPromo === "function") dismissPromo();
     if (cartDrawer && cartDrawer.classList.contains("is-open")) closeCartDrawer();
     if (mobileMenu && mobileMenu.classList.contains("is-open")) setMobileMenu(false);
     if (shopFilters && shopFilters.classList.contains("is-open")) setFilters(false);
